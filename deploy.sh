@@ -65,6 +65,9 @@ sed "s|\${SERVER_IP}|${SERVER_IP}|g" \
   > keycloak/belt-realm.json
 
 mkdir -p ../belt_data/user_workspace/python_scripts/templates
+mkdir -p ../belt_data/user_workspace/python_handlers/templates
+cp -rn user_workspace/python_handlers/templates/. \
+  ../belt_data/user_workspace/python_handlers/templates/
 
 if [ ! -f ../belt_data/.examples_initialized ]; then
   cp -rn user_workspace/python_scripts/templates/. \

@@ -21,8 +21,11 @@ env/
 
 /user_workspace/*
 !/user_workspace/python_scripts/
+!/user_workspace/python_handlers/
 /user_workspace/python_scripts/*
 !/user_workspace/python_scripts/templates/
+/user_workspace/python_handlers/*
+!/user_workspace/python_handlers/templates/
 
 # Jupyter
 .ipynb_checkpoints/

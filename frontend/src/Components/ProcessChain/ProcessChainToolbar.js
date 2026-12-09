@@ -8,7 +8,8 @@ export default function ProcessChainToolbar({
     addNode,
     handleApplyToStore,
     saveFlow,
-    runFlow
+    runFlow,
+    onOpenNotifications
 }) {
     const { setChainMonitorState, requestChainRunsRefresh, locale } = useStore();
 
@@ -79,6 +80,14 @@ export default function ProcessChainToolbar({
                         className="belt-button belt-button-warning"
                     >
                         {t(locale, 'common.monitoring')}
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={onOpenNotifications}
+                        className="belt-button belt-button-warning"
+                    >
+                        Notifications
                     </button>
                 </>
             )}

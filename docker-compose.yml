@@ -84,6 +84,7 @@ services:
     command: uvicorn backend.main:app --host 0.0.0.0 --port 8000 --root-path /api
     volumes:
       - ../belt_data/user_workspace/python_scripts:/app/user_workspace/python_scripts
+      - ../belt_data/user_workspace/python_handlers:/app/user_workspace/python_handlers
 
   celery_worker:
     build:
@@ -101,6 +102,7 @@ services:
     command: celery -A worker.celery_app.celery_app worker --loglevel=info
     volumes:
       - ../belt_data/user_workspace/python_scripts:/app/user_workspace/python_scripts
+      - ../belt_data/user_workspace/python_handlers:/app/user_workspace/python_handlers
 
   scheduler:
     build:
@@ -116,6 +118,7 @@ services:
     command: python -m backend.scheduler_worker
     volumes:
       - ../belt_data/user_workspace/python_scripts:/app/user_workspace/python_scripts
+      - ../belt_data/user_workspace/python_handlers:/app/user_workspace/python_handlers
 
   frontend:
     build:

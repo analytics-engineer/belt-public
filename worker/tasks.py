@@ -12,7 +12,7 @@ for path in (PROJECT_ROOT, PARSER_DIR):
         sys.path.append(str(path))
 
 from route import run_flow
-from meta_db import finish_chain_run
+from myetl.parser.chain_handler import execute_chain_handler, finalize_chain_run
 
 
 @celery_app.task(name="run_flow_task")
@@ -30,7 +30,7 @@ def run_flow_task(flow_id, chain_id=None, chain_run_id=None, started_by=None):
 
     except Exception as e:
         if chain_run_id is not None:
-            finish_chain_run(
+            finalize_chain_run(
                 chain_run_id=chain_run_id,
                 status="error",
                 error_text=str(e),
@@ -41,7 +41,12 @@ def run_flow_task(flow_id, chain_id=None, chain_run_id=None, started_by=None):
 
 @celery_app.task(name="finish_chain_success_task")
 def finish_chain_success_task(chain_run_id):
-    finish_chain_run(
+    finalize_chain_run(
         chain_run_id=chain_run_id,
         status="success",
     )
+
+
+@celery_app.task(name="run_chain_handler_task")
+def run_chain_handler_task(chain_run_id):
+    return execute_chain_handler(chain_run_id)

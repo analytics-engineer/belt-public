@@ -8,9 +8,10 @@ from contextlib import redirect_stdout, redirect_stderr
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(BASE_DIR)
 
-from meta_db import (load_flow, load_chain, create_chain_run, finish_chain_run, create_flow_run,
+from meta_db import (load_flow, load_chain, create_chain_run, create_flow_run,
     finish_flow_run, PreviousRequestFailedError,
 )
+from chain_handler import finalize_chain_run
 from flow_parser import parse_flow
 from flow_runner import run_parsed_flow
 
@@ -142,30 +143,33 @@ def run_chain(chain_id, started_by=None):
             result = run_flow(flow_id, chain_id=chain_id, chain_run_id=chain_run_id, started_by=started_by)
 
             if isinstance(result, dict) and result.get("status") == "blocked":
-                finish_chain_run(
+                finalize_chain_run(
                     chain_run_id=chain_run_id,
                     status="error",
                     error_text=result.get("error_text"),
                     stdout="",
-                    stderr=""
+                    stderr="",
+                    execution_mode="local",
                 )
                 return chain_run_id
             
             current_node_id = next_by_source.get(current_node_id)
 
-        finish_chain_run(
+        finalize_chain_run(
             chain_run_id=chain_run_id,
             status="success",
+            execution_mode="local",
         )
 
         return chain_run_id
 
     except Exception as e:
-        finish_chain_run(
+        finalize_chain_run(
             chain_run_id=chain_run_id,
             status="error",
             error_text=str(e),
             stderr=traceback.format_exc(),
+            execution_mode="local",
         )
         raise
 

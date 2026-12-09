@@ -136,7 +136,99 @@ def finish_chain_run(chain_run_id, status="success", error_text=None, stdout=Non
                     stderr = %s,
                     updated_at = now()
                 where id = %s
+                  and status = 'running'
             """, (status, error_text, stdout, stderr, chain_run_id))
+            return cur.rowcount == 1
+
+
+def load_chain_handler_context(chain_run_id):
+    with get_meta_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                select
+                    cr.chain_id,
+                    cr.id as chain_run_id,
+                    cr.status,
+                    cr.error_text,
+                    cr.started_at,
+                    cr.finished_at,
+                    history.data ->> 'completion_handler_path'
+                from public.chain_run cr
+                left join public.process_chain_history history
+                  on history.chain_id = cr.chain_id
+                 and history.version = cr.version
+                where cr.id = %s
+            """, (chain_run_id,))
+            row = cur.fetchone()
+
+    if not row:
+        raise ValueError(f"Chain run id={chain_run_id} not found")
+
+    return {
+        "chain_id": row[0],
+        "chain_run_id": row[1],
+        "status": row[2],
+        "error_text": row[3],
+        "started_at": row[4],
+        "finished_at": row[5],
+        "handler_path": row[6],
+    }
+
+
+def start_chain_handler_run(chain_run_id, chain_id, handler_path):
+    with get_meta_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                insert into public.chain_handler_run (
+                    chain_run_id, chain_id, handler_path, status
+                )
+                values (%s, %s, %s, 'running')
+                on conflict (chain_run_id) do nothing
+                returning chain_run_id
+            """, (chain_run_id, chain_id, handler_path))
+            return cur.fetchone() is not None
+
+
+def finish_chain_handler_run(chain_run_id, status, error_type=None, error_traceback=None):
+    with get_meta_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                update public.chain_handler_run
+                set status = %s,
+                    finished_at = now(),
+                    error_type = %s,
+                    error_traceback = %s
+                where chain_run_id = %s
+            """, (status, error_type, error_traceback, chain_run_id))
+
+
+def record_chain_handler_failure(run_context, error_type, error_traceback):
+    with get_meta_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                insert into public.chain_handler_run (
+                    chain_run_id,
+                    chain_id,
+                    handler_path,
+                    status,
+                    finished_at,
+                    error_type,
+                    error_traceback
+                )
+                values (%s, %s, %s, 'error', now(), %s, %s)
+                on conflict (chain_run_id) do update
+                set status = 'error',
+                    finished_at = now(),
+                    error_type = excluded.error_type,
+                    error_traceback = excluded.error_traceback
+                where public.chain_handler_run.status = 'running'
+            """, (
+                run_context["chain_run_id"],
+                run_context["chain_id"],
+                run_context["handler_path"],
+                error_type,
+                error_traceback,
+            ))
 
 def create_flow_run(flow_id, chain_id=None, chain_run_id=None, started_by=None):
     with get_meta_conn() as conn:

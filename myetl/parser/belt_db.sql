@@ -104,6 +104,22 @@ CREATE TABLE public.chain_run (
 
 ALTER TABLE public.chain_run OWNER TO postgres;
 
+
+CREATE TABLE public.chain_handler_run (
+    chain_run_id bigint NOT NULL PRIMARY KEY
+        REFERENCES public.chain_run(id) ON DELETE CASCADE,
+    chain_id bigint NOT NULL,
+    handler_path text NOT NULL,
+    status text NOT NULL,
+    started_at timestamp without time zone DEFAULT now() NOT NULL,
+    finished_at timestamp without time zone,
+    error_type text,
+    error_traceback text
+);
+
+ALTER TABLE public.chain_handler_run OWNER TO postgres;
+
+
 --
 -- TOC entry 210 (class 1259 OID 16395)
 -- Name: chain_run_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres

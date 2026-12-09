@@ -16,7 +16,8 @@ for path in (PROJECT_ROOT, PARSER_DIR):
     if str(path) not in sys.path:
         sys.path.append(str(path))
 
-from meta_db import load_chain, create_chain_run, finish_chain_run
+from meta_db import load_chain, create_chain_run
+from myetl.parser.chain_handler import finalize_chain_run
 
 def check_celery_worker_alive():
     response = celery_app.control.inspect(timeout=1).ping()
@@ -312,7 +313,7 @@ def start_chain_canvas(chain_id: int, started_by=None):
     except ValueError as e:
         error_text = f"E002 Chain compile error. {str(e)}"
 
-        finish_chain_run(
+        finalize_chain_run(
             chain_run_id=chain_run_id,
             status="error",
             error_text=error_text
@@ -323,7 +324,7 @@ def start_chain_canvas(chain_id: int, started_by=None):
     except Exception as e:
         error_text = f"E003 Chain start error. {str(e)}"
 
-        finish_chain_run(
+        finalize_chain_run(
             chain_run_id=chain_run_id,
             status="error",
             error_text=error_text
