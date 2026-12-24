@@ -28,6 +28,24 @@ apt update
 apt install -y git ca-certificates
 git clone https://github.com/analytics-engineer/belt-public.git
 cd belt-public
+cp .env.example .env
+nano .env
+```
+
+In `.env`, set the environment and, to transfer objects through Git, the repository settings:
+
+```
+BELT_ENVIRONMENT=TEST
+BELT_TRANSFER_MODE=git
+BELT_GIT_REPO_URL=https://github.com/<owner>/<objects-repository>.git
+BELT_GIT_BRANCH=main
+BELT_GIT_USERNAME=<username>
+BELT_GIT_TOKEN=<token>
+```
+
+`BELT_ENVIRONMENT` is `DEV`, `TEST`, or `PROD`. Use a separate private repository for objects. The installer fills in passwords, keys, and server URLs. Then run:
+
+```sh
 bash deploy.cloud.sh <SERVER_IP>
 ```
 
@@ -37,11 +55,11 @@ The installer:
 
 - Installs Docker Engine and the Docker Compose plugin if needed.
 - Synchronizes the checkout with `origin/main` using `git reset --hard`. This discards uncommitted changes to tracked files.
-- Creates `.env` on the first run with random database and Keycloak administrator passwords and a connection-encryption key.
+- On the first run, adds random database and Keycloak administrator passwords and a connection-encryption key to `.env`. If there is no `.env`, creates one for `PROD` with ZIP package transfer.
 - Enables OIDC authentication and configures Belt and Keycloak URLs using the supplied IP.
 - Generates `keycloak/belt-realm.json` from the template. Keycloak imports the `belt` realm and its clients on first startup; an existing realm is not overwritten.
 - Copies Python examples into `../belt_data/user_workspace/python_scripts/templates` once. You can edit or delete these copies; subsequent installer runs do not restore them. The initialization marker is stored outside the scripts directory, at `../belt_data/.examples_initialized`.
-- Builds and starts the containers. Transfer settings use `BELT_ENVIRONMENT=PROD`: import is enabled, export and export creation are disabled.
+- Builds and starts the containers. In Git mode, Belt clones the objects repository on startup.
 
 Open Belt at `http://<SERVER_IP>/` and Keycloak administration at `http://<SERVER_IP>:8080/admin/`. Wait for Keycloak to finish starting before signing in.
 

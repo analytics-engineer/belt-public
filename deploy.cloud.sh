@@ -39,6 +39,15 @@ if [[ "${ID:-}" != "ubuntu" ]]; then
   exit 1
 fi
 
+if [[ -f .env ]] && grep -q '^BELT_TRANSFER_MODE=git' .env; then
+  for name in BELT_GIT_REPO_URL BELT_GIT_USERNAME BELT_GIT_TOKEN; do
+    if ! grep -q "^${name}=." .env; then
+      echo "Error: BELT_TRANSFER_MODE=git requires ${name} in .env." >&2
+      exit 1
+    fi
+  done
+fi
+
 if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
   apt-get update
   apt-get install -y ca-certificates curl git openssl openssh-client
@@ -114,6 +123,33 @@ BELT_GIT_BRANCH=main
 BELT_GIT_USERNAME=
 BELT_GIT_TOKEN=
 EOF
+  chmod 600 .env
+elif grep -q '^META_DB_PASSWORD=change-this-local-password$' .env \
+  && ! docker volume inspect "$(basename "$PWD" | tr '[:upper:]' '[:lower:]')_belt_pg_data" >/dev/null 2>&1; then
+  # First run with a copy of .env.example: add secrets, server URLs and OIDC.
+  # The environment and transfer settings stay as the user entered them.
+  set_env() {
+    if grep -q "^$1=" .env; then
+      sed -i "s|^$1=.*|$1=$2|" .env
+    else
+      echo "$1=$2" >> .env
+    fi
+  }
+
+  set_env APP_ENV production
+  set_env META_DB_PASSWORD "$(openssl rand -hex 32)"
+  set_env KEYCLOAK_DB_PASSWORD "$(openssl rand -hex 32)"
+  set_env KEYCLOAK_ADMIN_PASSWORD "$(openssl rand -hex 32)"
+  set_env BELT_CONNECTION_ENCRYPTION_KEY "$(openssl rand -base64 32 | tr -d '\n')"
+  set_env KEYCLOAK_PUBLIC_URL "http://${SERVER_IP}:8080"
+  set_env REACT_APP_OIDC_REQUIRED true
+  set_env REACT_APP_OIDC_ISSUER_URL "http://${SERVER_IP}:8080/realms/belt"
+  set_env REACT_APP_OIDC_CLIENT_ID belt-frontend
+  set_env REACT_APP_OIDC_REDIRECT_URI "http://${SERVER_IP}/"
+  set_env OIDC_REQUIRED true
+  set_env OIDC_ISSUER_URL "http://${SERVER_IP}:8080/realms/belt"
+  set_env OIDC_CLIENT_ID belt-frontend
+  set_env OIDC_JWKS_URL "http://keycloak:8080/realms/belt/protocol/openid-connect/certs"
   chmod 600 .env
 else
   echo "Using existing .env; production secrets and server URLs were not changed." >&2
