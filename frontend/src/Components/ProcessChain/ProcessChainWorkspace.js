@@ -1,0 +1,492 @@
+import React, { useEffect, useState } from 'react';
+import ChainRunsArchive from '../Monitoring/ChainRunsArchive';
+import ProcessChainCanvas from './ProcessChainCanvas';
+import ProcessChainToolbar from './ProcessChainToolbar';
+import useStore from '../../store';
+import { t } from '../../i18n';
+
+export default function ProcessChainWorkspace({
+  activeTab,
+  isChainMonitoring,
+  activeChainId,
+  chainSchedule,
+  cronExpr,
+  setCronExpr,
+  cronLoading,
+  saveCron,
+  pauseCron,
+  enableCron,
+  chainMonitorState,
+  setChainMonitorState,
+  displayedNodes,
+  displayedEdges,
+  flowStatusById,
+  savedFlows,
+  connections,
+  isReadOnlyCanvas,
+  onNodesChange,
+  onEdgesChange,
+  onConnect,
+  onNodeDoubleClick,
+  onNodeSettings,
+  chainSettingsNode,
+  onCloseNodeSettings,
+  updateNodeData,
+  addNode,
+  handleApplyToStore,
+  saveFlow,
+  runFlow,
+  apiUrl
+}) {
+  const { locale, updateTabFileData } = useStore();
+  const [handlerFiles, setHandlerFiles] = useState([]);
+  const [handlerUploadFile, setHandlerUploadFile] = useState(null);
+  const [notificationsModalOpen, setNotificationsModalOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    fetch(`${apiUrl}/workspace/python-handler-files`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((files) => {
+        if (active) setHandlerFiles(files);
+      })
+      .catch((error) => {
+        console.error('Error loading completion handler files:', error);
+        if (active) setHandlerFiles([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [apiUrl]);
+
+  const setCompletionHandlerPath = (path) => {
+    updateTabFileData(activeTab.id, { completion_handler_path: path });
+  };
+
+  const downloadCompletionHandler = async () => {
+    const handlerPath = activeTab.data?.completion_handler_path;
+    if (!handlerPath) return;
+
+    try {
+      const response = await fetch(
+        `${apiUrl}/workspace/download-python-handler?path=${encodeURIComponent(handlerPath)}`
+      );
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const blobUrl = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = handlerPath.split('/').pop();
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+      alert(`Handler download error: ${error.message}`);
+    }
+  };
+
+  const deleteCompletionHandler = async () => {
+    const handlerPath = activeTab.data?.completion_handler_path;
+    if (!handlerPath) return;
+
+    const confirmed = window.confirm(
+      `Delete "${handlerPath}"? Chains using this file will no longer run it.`
+    );
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch(
+        `${apiUrl}/workspace/delete-python-handler?path=${encodeURIComponent(handlerPath)}`,
+        { method: 'DELETE' }
+      );
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.detail || `HTTP ${response.status}`);
+      }
+
+      const filesResponse = await fetch(`${apiUrl}/workspace/python-handler-files`);
+      if (!filesResponse.ok) throw new Error(`HTTP ${filesResponse.status}`);
+      setHandlerFiles(await filesResponse.json());
+      setCompletionHandlerPath('');
+      alert('Completion handler deleted');
+    } catch (error) {
+      alert(`Handler deletion error: ${error.message}`);
+    }
+  };
+
+  const uploadCompletionHandler = async () => {
+    if (!handlerUploadFile) {
+      alert('Select a Python handler file');
+      return;
+    }
+
+    const upload = async (overwrite) => {
+      const formData = new FormData();
+      formData.append('file', handlerUploadFile);
+      formData.append('relative_path', handlerUploadFile.name);
+      formData.append('overwrite', overwrite ? 'true' : 'false');
+
+      return fetch(`${apiUrl}/workspace/upload-python-handler`, {
+        method: 'POST',
+        body: formData
+      });
+    };
+
+    try {
+      let response = await upload(false);
+      let result = await response.json();
+
+      if (response.status === 409) {
+        if (!window.confirm('Handler file already exists. Overwrite?')) return;
+        response = await upload(true);
+        result = await response.json();
+      }
+
+      if (!response.ok) {
+        throw new Error(result.detail || `HTTP ${response.status}`);
+      }
+
+      const filesResponse = await fetch(`${apiUrl}/workspace/python-handler-files`);
+      if (!filesResponse.ok) throw new Error(`HTTP ${filesResponse.status}`);
+      setHandlerFiles(await filesResponse.json());
+      setCompletionHandlerPath(result.path);
+      setHandlerUploadFile(null);
+      alert('Completion handler uploaded');
+    } catch (error) {
+      alert(`Handler upload error: ${error.message}`);
+    }
+  };
+
+  return (
+    <>
+      <ProcessChainToolbar
+        activeTab={activeTab}
+        isChainMonitoring={isChainMonitoring}
+        addNode={addNode}
+        handleApplyToStore={handleApplyToStore}
+        saveFlow={saveFlow}
+        runFlow={runFlow}
+        onOpenNotifications={() => setNotificationsModalOpen(true)}
+      />
+
+      <div
+        style={{
+          position: 'absolute',
+          top: 15,
+          right: 15,
+          zIndex: 5,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-end'
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            background: 'var(--button-area)',
+            padding: '8px',
+            borderRadius: '5px',
+            border: '1px solid var(--border)'
+          }}
+        >
+          {!activeChainId ? (
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Save chain before cron setup
+            </span>
+          ) : (
+            <>
+              <span
+                style={{
+                  fontSize: '12px',
+                  color: chainSchedule?.enabled ? 'var(--success-text)' : 'var(--text-muted)'
+                }}
+              >
+                {chainSchedule?.configured
+                  ? chainSchedule.enabled
+                    ? 'Cron active'
+                    : 'Cron paused'
+                  : 'Cron not configured'}
+              </span>
+
+              <input
+                value={cronExpr}
+                onChange={(e) => setCronExpr(e.target.value)}
+                placeholder="0 2 * * *"
+                style={{
+                  width: '120px',
+                  padding: '4px',
+                  background: 'var(--workspace-bg)',
+                  color: 'var(--text)',
+                  border: '1px solid var(--border-strong)',
+                  borderRadius: '3px'
+                }}
+              />
+
+              <button onClick={saveCron} disabled={cronLoading}>
+                {t(locale, 'common.save')}
+              </button>
+
+              {chainSchedule?.enabled ? (
+                <button onClick={pauseCron} disabled={cronLoading}>
+                  {t(locale, 'common.pause')}
+                </button>
+              ) : (
+                <button onClick={enableCron} disabled={cronLoading}>
+                  <span style={{color: 'var(--text-muted)'}}> ▶ </span> {t(locale, 'common.cron')}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+
+        {chainSchedule?.enabled && chainSchedule?.next_run_at && (
+          <div
+            style={{
+              marginTop: '3px',
+              fontSize: '12px',
+              color: 'var(--text-muted)',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            Next run at: {new Date(chainSchedule.next_run_at).toLocaleString()}
+          </div>
+        )}
+
+      </div>
+
+      {notificationsModalOpen && !isChainMonitoring && (
+        <div
+          role="presentation"
+          onClick={() => setNotificationsModalOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            background: 'rgba(0, 0, 0, 0.55)'
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="notifications-modal-title"
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              width: 'min(520px, 100%)',
+              padding: '20px',
+              border: '1px solid var(--border)',
+              borderRadius: '6px',
+              background: 'var(--canvas-bg)',
+              color: 'var(--text)',
+              boxShadow: '0 12px 36px rgba(0, 0, 0, 0.35)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+              <h2 id="notifications-modal-title" style={{ margin: 0, fontSize: '18px' }}>
+                Notifications
+              </h2>
+              <button
+                type="button"
+                className="belt-icon-button"
+                onClick={() => setNotificationsModalOpen(false)}
+                aria-label="Close notifications"
+              >
+                ×
+              </button>
+            </div>
+
+            <label htmlFor="completion-handler" style={{ display: 'block', marginBottom: '8px' }}>
+              Completion handler:
+            </label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+              <select
+                id="completion-handler"
+                value={activeTab.data?.completion_handler_path || ''}
+                onChange={(event) => setCompletionHandlerPath(event.target.value)}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  padding: '7px',
+                  background: 'var(--input-bg)',
+                  color: 'var(--text)',
+                  border: '1px solid var(--border-strong)'
+                }}
+              >
+                <option value="">None</option>
+                {handlerFiles.map((file) => (
+                  <option key={file.path} value={file.path}>{file.path}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="belt-button"
+                onClick={downloadCompletionHandler}
+                disabled={!activeTab.data?.completion_handler_path}
+                style={{
+                  background: 'var(--button-update)',
+                  color: 'var(--text-dark)'
+                }}
+              >
+                Download
+              </button>
+              <button
+                type="button"
+                className="belt-button belt-button-danger_run"
+                onClick={deleteCompletionHandler}
+                disabled={!activeTab.data?.completion_handler_path}
+              >
+                Delete
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <input
+                type="file"
+                accept=".py"
+                onChange={(event) => setHandlerUploadFile(event.target.files?.[0] || null)}
+                style={{ flex: 1, minWidth: 0, color: 'var(--text)', fontSize: '12px' }}
+              />
+              <button
+                type="button"
+                className="belt-button belt-button-success"
+                onClick={uploadCompletionHandler}
+              >
+                Upload
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {chainSettingsNode && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 95,
+            right: 15,
+            width: 320,
+            zIndex: 7,
+            background: 'var(--canvas-bg)',
+            border: '1px solid var(--border)',
+            borderRadius: '5px',
+            color: 'var(--text)',
+            padding: '12px'
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <span style={{ color: 'var(--text-muted)' }}>{chainSettingsNode.id}</span>
+            <button
+              type="button"
+              onClick={onCloseNodeSettings}
+              aria-label="Close node settings"
+              title="Close"
+              style={{ border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '18px' }}
+            >
+              ×
+            </button>
+          </div>
+
+          <label style={{ display: 'block', marginBottom: '8px' }}>Process type:</label>
+          <select
+            value={chainSettingsNode.data?.step_type || 'flow'}
+            onChange={(event) => updateNodeData(chainSettingsNode.id, 'step_type', event.target.value)}
+            style={{ width: '100%', boxSizing: 'border-box', padding: '8px', marginBottom: '16px', background: 'var(--input-bg)', color: 'var(--text)', border: '1px solid var(--border-strong)' }}
+          >
+            <option value="flow">flow</option>
+          </select>
+
+          <label style={{ display: 'block', marginBottom: '8px' }}>ID:</label>
+          <input
+            type="text"
+            value={chainSettingsNode.data?.flow_id || ''}
+            onChange={(event) => updateNodeData(chainSettingsNode.id, 'flow_id', event.target.value)}
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              padding: '8px',
+              marginBottom: '16px',
+              background: 'var(--input-bg)',
+              color: 'var(--text)',
+              border: '1px solid var(--border-strong)'
+            }}
+          />
+
+          <button
+            type="button"
+            className="belt-button"
+            onClick={onCloseNodeSettings}
+            style={{
+              background: 'var(--border-strong)',
+              color: 'var(--text)',
+              border: '1px solid var(--border-strong)'
+            }}
+          >
+            Apply
+          </button>
+        </div>
+      )}
+
+      {isChainMonitoring && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 70,
+            left: 15,
+            bottom: 135,
+            width: 260,
+            zIndex: 6,
+            background: 'var(--canvas-bg)',
+            border: '1px solid var(--border)',
+            borderRadius: '5px',
+            color: 'var(--text)',
+            padding: '8px'
+          }}
+        >
+          <div style={{ fontWeight: 700, marginBottom: 8 }}>
+            Chain Runs
+          </div>
+
+          <ChainRunsArchive
+            activeTabId={activeTab.id}
+            activeChainId={activeChainId}
+            chainMonitorState={chainMonitorState}
+            setChainMonitorState={setChainMonitorState}
+            apiUrl={apiUrl}
+          />
+        </div>
+      )}
+
+      <ProcessChainCanvas
+        mode={isChainMonitoring ? 'monitoring' : 'modeling'}
+        displayedNodes={displayedNodes}
+        displayedEdges={displayedEdges}
+        flowStatusById={flowStatusById}
+        activeTab={activeTab}
+        savedFlows={savedFlows}
+        connections={connections}
+        readOnly={isReadOnlyCanvas}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onNodeDoubleClick={onNodeDoubleClick}
+        onNodeSettings={onNodeSettings}
+        apiUrl={apiUrl}
+        chainRunId={chainMonitorState?.selectedRunId}
+      />
+    </>
+  );
+}
