@@ -1,12 +1,32 @@
+import axios from 'axios';
 import { create } from 'zustand';
+
+// Состояние вкладки мониторинга и всех уровней, открытых внутри неё.
+const withoutMonitoringState = (tablesByTab, tabId) => Object.fromEntries(
+  Object.entries(tablesByTab).filter(([key]) => key !== tabId && !key.startsWith(`${tabId}>`))
+);
 
 const useStore = create((set, get) => ({
   tabs: [],
   activeTabId: null,
 
   displayName: '',
-  theme: 'dark',
+  theme: 'grey',
   locale: 'en',
+
+  // Логотип компании: undefined, пока не загружен; null, если стандартный.
+  logo: undefined,
+  canEditLogo: false,
+  setLogo: (logo) => set({ logo }),
+  loadLogo: async (apiUrl) => {
+    try {
+      const res = await axios.get(`${apiUrl}/logo`);
+      set({ logo: res.data.logo, canEditLogo: res.data.can_edit });
+    } catch (e) {
+      console.error('Error loading logo', e);
+      set({ logo: null, canEditLogo: false });
+    }
+  },
 
   setDisplayName: (displayName) => set({ displayName }),
   setTheme: (theme) => set({ theme }),
@@ -14,7 +34,7 @@ const useStore = create((set, get) => ({
 
   setUserSettings: (settings) => set({
     displayName: settings.displayName ?? '',
-    theme: settings.theme || 'dark',
+    theme: settings.theme || 'grey',
     locale: settings.locale || 'en'
   }),
 
@@ -34,7 +54,9 @@ const useStore = create((set, get) => ({
     };
   }),
 
-  openMonitoringTab: (tabConfig) => set((state) => {
+  openMonitoringTab: (config) => set((state) => {
+    // openKey меняется при каждом открытии, чтобы таблица загрузилась заново.
+    const tabConfig = { ...config, levels: [], openKey: Date.now() };
     const exists = state.tabs.some((t) => t.id === tabConfig.id);
 
     let nextTabs;
@@ -51,13 +73,35 @@ const useStore = create((set, get) => ({
       nextTabs.splice(insertIndex, 0, tabConfig);
     }
 
-    const nextMonitoringTablesByTab = { ...state.monitoringTablesByTab };
-    delete nextMonitoringTablesByTab[tabConfig.id];
-
     return {
       tabs: nextTabs,
       activeTabId: tabConfig.id,
-      monitoringTablesByTab: nextMonitoringTablesByTab
+      monitoringTablesByTab: withoutMonitoringState(state.monitoringTablesByTab, tabConfig.id)
+    };
+  }),
+
+  // Провалиться на уровень ниже внутри той же вкладки мониторинга.
+  openMonitoringLevel: (tabId, level) => set((state) => {
+    const levelId = `${tabId}>${level.id}`;
+
+    return {
+      tabs: state.tabs.map((tab) => tab.id === tabId
+        ? { ...tab, levels: [...(tab.levels || []), { ...level, id: levelId }] }
+        : tab),
+      monitoringTablesByTab: withoutMonitoringState(state.monitoringTablesByTab, levelId)
+    };
+  }),
+
+  // Состояние уровня выше сохранилось, поэтому фильтр и выбранная строка остаются на месте.
+  closeMonitoringLevel: (tabId) => set((state) => {
+    const level = state.tabs.find((tab) => tab.id === tabId)?.levels?.at(-1);
+    if (!level) return state;
+
+    return {
+      tabs: state.tabs.map((tab) => tab.id === tabId
+        ? { ...tab, levels: tab.levels.slice(0, -1) }
+        : tab),
+      monitoringTablesByTab: withoutMonitoringState(state.monitoringTablesByTab, level.id)
     };
   }),
 
@@ -187,11 +231,11 @@ const useStore = create((set, get) => ({
       newActiveTabId = newTabs.length > 0 ? newTabs[newTabs.length - 1].id : null;
     }
 
-    const newMonitoringTablesByTab = { ...state.monitoringTablesByTab };
+    let newMonitoringTablesByTab = state.monitoringTablesByTab;
     const newNodeSettingsSqlPreview = { ...state.nodeSettingsSqlPreview };
 
     idsToClose.forEach((tabId) => {
-      delete newMonitoringTablesByTab[tabId];
+      newMonitoringTablesByTab = withoutMonitoringState(newMonitoringTablesByTab, tabId);
       delete newNodeSettingsSqlPreview[tabId];
     });
 
@@ -201,6 +245,13 @@ const useStore = create((set, get) => ({
       monitoringTablesByTab: newMonitoringTablesByTab,
       nodeSettingsSqlPreview: newNodeSettingsSqlPreview
     };
+  }),
+
+  closeAllTabs: () => set({
+    tabs: [],
+    activeTabId: null,
+    monitoringTablesByTab: {},
+    nodeSettingsSqlPreview: {}
   }),
 
   replaceTab: (oldId, newTab) => set((state) => ({

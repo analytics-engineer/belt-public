@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import UniversalTable from './UniversalTable';
 import useStore from './store';
 import { t } from './i18n';
+import { TopbarIcon } from './TopbarButton';
 
 const PAGE_LIMIT = 100;
 
@@ -248,81 +249,77 @@ Request ID: ${selectedRequest.request_id}`
     }
   };
 
-  const selectStyle = {
-    width: '280px',
-    background: 'var(--input-bg)',
-    color: 'var(--text)',
-    border: '1px solid var(--border)',
-    borderRadius: '3px',
-    padding: '6px'
-  };
-
   return (
-    <div style={{ height: '100%', padding: '10px', background: 'var(--app-bg)', color: 'var(--text)', overflow: 'auto' }}>
-      <div style={{ display: 'flex', gap: '12px', alignItems: 'end', marginBottom: '20px', flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ marginBottom: '5px', fontSize: '12px', color: 'var(--text-muted)' }}>Connection</div>
-          <select
-            value={selectedConnectionId}
-            onFocus={loadConnections}
-            onChange={(e) => handleConnectionChange(e.target.value)}
-            style={selectStyle}
-          >
-            <option value="">{loadingConnections ? 'Loading...' : 'Select connection'}</option>
-            {connections.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.id} {c.name ? `/ ${c.name}` : ''}
-              </option>
-            ))}
-          </select>
+    <div style={{ height: '100%', padding: '15px', boxSizing: 'border-box', background: 'var(--app-bg)', color: 'var(--text)', overflow: 'auto' }}>
+      <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', marginBottom: '20px', flexWrap: 'wrap' }}>
+        <div className="belt-panel">
+          <label>
+            Connection
+            <select
+              value={selectedConnectionId}
+              onFocus={loadConnections}
+              onChange={(e) => handleConnectionChange(e.target.value)}
+            >
+              <option value="">{loadingConnections ? 'Loading...' : 'Select connection'}</option>
+              {connections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.id} {c.name ? `/ ${c.name}` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Object
+            <select
+              value={selectedObject}
+              onFocus={loadObjects}
+              onChange={(e) => setSelectedObject(e.target.value)}
+              disabled={!selectedConnectionId}
+            >
+              <option value="">{loadingObjects ? 'Loading...' : 'Select object'}</option>
+              {objects.map((obj) => (
+                <option key={obj.target} value={obj.target}>
+                  {obj.target}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
-        <div>
-          <div style={{ marginBottom: '5px', fontSize: '12px', color: 'var(--text-muted)' }}>Object</div>
-          <select
-            value={selectedObject}
-            onFocus={loadObjects}
-            onChange={(e) => setSelectedObject(e.target.value)}
-            style={selectStyle}
-            disabled={!selectedConnectionId}
+        <div className="belt-panel">
+          <button
+            onClick={() => loadRequests({ limit: PAGE_LIMIT, offset: 0, filterModel: {} })}
+            disabled={!selectedConnectionId || !selectedObject || loadingRequests}
+            className="belt-action belt-action-primary"
           >
-            <option value="">{loadingObjects ? 'Loading...' : 'Select object'}</option>
-            {objects.map((obj) => (
-              <option key={obj.target} value={obj.target}>
-                {obj.target}
-              </option>
-            ))}
-          </select>
+            <TopbarIcon icon="refresh" size={16} />
+            {loadingRequests ? 'Loading...' : t(locale, 'common.loadrequests')}
+          </button>
+
+          <button
+            onClick={() => {
+              if (!selectedRequest) return;
+              setOperationsDetailsRequest(selectedRequest);
+            }}
+            disabled={!selectedRequest}
+            className="belt-action"
+          >
+            <TopbarIcon icon="details" size={16} />
+            {t(locale, 'common.loaddetails')}
+          </button>
         </div>
 
-        <button
-          onClick={() => loadRequests({ limit: PAGE_LIMIT, offset: 0, filterModel: {} })}
-          disabled={!selectedConnectionId || !selectedObject || loadingRequests}
-          className="belt-button"
-        >
-          {loadingRequests ? 'Loading...' : t(locale, 'common.loadrequests')}
-        </button>
-
-        <button
-          onClick={() => {
-            if (!selectedRequest) return;
-            setOperationsDetailsRequest(selectedRequest);
-          }}
-          disabled={!selectedRequest}
-          className="belt-button"
-        >
-          {t(locale, 'common.loaddetails')}
-        </button>
-
-        <div style={{ width: '1px', background: 'var(--border)', height: '28px', margin: '0 10px' }}></div>
-
-        <button
-          onClick={handleDeleteClick}
-          disabled={!selectedConnectionId || !selectedObject}
-          className = "belt-button belt-button-danger"
-        >
-          {t(locale, 'common.delete')}
-        </button>
+        <div className="belt-panel" style={{ marginLeft: 'auto' }}>
+          <button
+            onClick={handleDeleteClick}
+            disabled={!selectedConnectionId || !selectedObject}
+            className="belt-action belt-action-danger"
+          >
+            <TopbarIcon icon="trash" size={16} />
+            {t(locale, selectedRequest ? 'common.deleteRequest' : 'common.deleteAllData')}
+          </button>
+        </div>
       </div>
 
       {errorText && (

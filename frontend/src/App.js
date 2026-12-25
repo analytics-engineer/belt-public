@@ -1,6 +1,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react';
 import TopbarButton, { TopbarIcon } from './TopbarButton';
+import CreateMenu from './CreateMenu';
 import ReactFlow, {
   addEdge,
   Background,
@@ -41,7 +42,7 @@ const OperationsTab = lazy(() => import('./OperationsTab'));
 
 export default function App() {
   const { tabs, activeTabId, addTab, updateTabFileData, setActiveTab, replaceTab, chainMonitorByTab,
-    setChainMonitorState, setUserSettings, locale, theme, openMonitoringTab, openNodeSettingsTab } = useStore();
+    setChainMonitorState, setUserSettings, locale, theme, logo, loadLogo, openMonitoringTab, openNodeSettingsTab } = useStore();
 
   const activeTab = tabs.find((t) => t.id === activeTabId);
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
@@ -65,6 +66,7 @@ export default function App() {
   const topbarRef = useRef(null);
   const [topbarCompact, setTopbarCompact] = useState(false);
   const topbarFullWidthRef = useRef(0);
+  const [logoWidth, setLogoWidth] = useState(0);
 
   useLayoutEffect(() => {
     const el = topbarRef.current;
@@ -94,7 +96,16 @@ export default function App() {
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [currentUserDisplayName, locale]);
+  }, [currentUserDisplayName, locale, logoWidth]);
+
+  // The check above may run before the labels are back in the DOM; this one always sees the rendered bar.
+  useLayoutEffect(() => {
+    const el = topbarRef.current;
+    if (el && !topbarCompact && el.scrollWidth > el.clientWidth) {
+      topbarFullWidthRef.current = el.scrollWidth;
+      setTopbarCompact(true);
+    }
+  }, [topbarCompact, currentUserDisplayName, locale, logoWidth]);
 
   useEffect(() => {
     let cancelled = false;
@@ -491,7 +502,7 @@ export default function App() {
     fetch(`${API_URL}/api/user-settings`)
       .then(res => res.json())
       .then(data => {
-        const theme = data.theme_code || 'dark';
+        const theme = data.theme_code || 'grey';
         const locale = data.locale_code || 'en';
 
         setUserSettings({
@@ -504,6 +515,10 @@ export default function App() {
         document.documentElement.lang = locale;
       });
   }, [setUserSettings]);
+
+  useEffect(() => {
+    loadLogo(API_URL);
+  }, [loadLogo]);
 
   // Внутри компонента App
   const [activeMenuId, setActiveMenuId] = useState(null);
@@ -520,6 +535,45 @@ export default function App() {
     const saved = Number(localStorage.getItem('belt_sidebar_width'));
     return saved >= 180 && saved <= 520 ? saved : 250;
   });
+
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem('belt_sidebar_collapsed') === 'true'
+  );
+
+  const changeSidebarCollapsed = (collapsed) => {
+    setSidebarCollapsed(collapsed);
+    setActiveMenuId(null);
+    localStorage.setItem('belt_sidebar_collapsed', String(collapsed));
+  };
+
+  // В свёрнутом меню клик по иконке разворачивает его и открывает нужную группу.
+  const handleLeftGroupClick = (groupName) => {
+    if (sidebarCollapsed) {
+      changeSidebarCollapsed(false);
+      setLeftGroupsOpen(prev => ({ ...prev, [groupName]: true }));
+    } else {
+      toggleLeftGroup(groupName);
+    }
+  };
+
+  const renderLeftGroupTitle = (groupName, icon, label) => (
+    <button
+      type="button"
+      onClick={() => handleLeftGroupClick(groupName)}
+      className="belt-section-title"
+      title={sidebarCollapsed ? label : undefined}
+      aria-label={label}
+      aria-expanded={!sidebarCollapsed && leftGroupsOpen[groupName]}
+    >
+      <TopbarIcon icon={icon} />
+      {!sidebarCollapsed && (
+        <>
+          <span className="belt-section-label">{label}</span>
+          <TopbarIcon icon={leftGroupsOpen[groupName] ? 'chevronDown' : 'chevronRight'} size={14} />
+        </>
+      )}
+    </button>
+  );
 
   const handleSidebarResizeStart = (e) => {
     e.preventDefault();
@@ -609,7 +663,7 @@ export default function App() {
     }
   };
 
-  // 1. Универсальное открытие (двойной клик)
+  // 1. Универсальное открытие (одинарный клик)
   const handleOpenEntity = async (id, entityType) => {
     try {
       const res = await axios.get(`${API_URL}/${entityType}/${id}`);
@@ -735,8 +789,8 @@ export default function App() {
                 gap: '0px'
               }}
             >
-              <span style={{ width: '12px', color: 'var(--danger)' }}>
-                {isOpen ? '▾' : '▸'}
+              <span style={{ display: 'inline-flex', width: '16px', color: 'var(--text-dim)' }}>
+                <TopbarIcon icon={isOpen ? 'chevronDown' : 'chevronRight'} size={12} />
               </span>
               <span>{node.name}</span>
             </div>
@@ -770,7 +824,7 @@ export default function App() {
           }}
         >
           <div
-            onDoubleClick={() => handleOpenEntity(node.id, node.entityType)}
+            onClick={() => handleOpenEntity(node.id, node.entityType)}
             onMouseEnter={(e) => e.currentTarget.style.background = 'var(--border-soft)'}
             onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
             title={node.fullName}
@@ -1169,26 +1223,34 @@ export default function App() {
       color: 'var(--text)'
     }}>
 
-      <div ref={topbarRef} style={{ display: 'flex', background: 'var(--topbar-bg)', padding: '10px', gap: '10px', borderBottom: '1px solid var(--border)', alignItems: 'center', overflow: 'hidden' }}>
+      <div ref={topbarRef} className="belt-topbar" style={{ display: 'flex', background: 'var(--topbar-bg)', padding: '10px', gap: '10px', borderBottom: '1px solid var(--border)', alignItems: 'center', overflow: 'hidden' }}>
         <img
-          src={theme === 'light' ? '/belt_28_dark.png' :'/belt_28_white.png'}
+          src={logo || (theme === 'light' ? '/belt_28_dark.png' : '/belt_28_white.png')}
           alt="Belt"
-          style={{ height: '28px', width: 'auto', objectFit: 'contain', flex: '0 0 auto' }}
+          onLoad={(e) => setLogoWidth(e.currentTarget.offsetWidth)}
+          style={{
+            height: '28px', width: 'auto', maxWidth: '140px', objectFit: 'contain', flex: '0 0 auto',
+            visibility: logo === undefined ? 'hidden' : 'visible'
+          }}
         />
         <div style={{ width: '1px', background: 'var(--border)', height: '20px', margin: '0 10px' }}></div>
-        <TopbarButton compact={topbarCompact} icon="conn" compactPrefix="+" label="+ Connection"
-          onClick={() => addTab({ id: 'new-conn', title: '+ Connection', type: 'conn_form', tabKind: 'conn' })} />
-        <TopbarButton compact={topbarCompact} icon="flow" compactPrefix="+" label="+ Integration"
-          onClick={() => handleCreateFlow('integration')} />
-        <TopbarButton compact={topbarCompact} icon="transform" compactPrefix="+" label="+ Transformation"
-          onClick={() => handleCreateFlow('transformation')} />
-        <TopbarButton compact={topbarCompact} icon="chain" compactPrefix="+" label="+ Process Chain"
-          onClick={() => handleCreateFlow('process_chain')} />
+        <CreateMenu
+          items={[
+            {
+              icon: 'conn',
+              label: 'Connection',
+              onClick: () => addTab({ id: 'new-conn', title: '+ Connection', type: 'conn_form', tabKind: 'conn' })
+            },
+            { icon: 'flow', label: 'Integration', onClick: () => handleCreateFlow('integration') },
+            { icon: 'transform', label: 'Transformation', onClick: () => handleCreateFlow('transformation') },
+            { icon: 'chain', label: 'Process Chain', onClick: () => handleCreateFlow('process_chain') }
+          ]}
+        />
 
         <div style={{ width: '1px', background: 'var(--border)', height: '20px', margin: '0 10px' }}></div>
-        <TopbarButton compact={topbarCompact} icon="chain" compactPrefix={<TopbarIcon icon="monitor" />} label="Chains runs"
+        <TopbarButton compact={topbarCompact} icon="monitor" compactSuffix={<TopbarIcon icon="chain" />} label="Chains runs"
           onClick={() => handleOpenJournal('journal')} />
-        <TopbarButton compact={topbarCompact} icon="flow" compactPrefix={<TopbarIcon icon="monitor" />} label="Flows runs"
+        <TopbarButton compact={topbarCompact} icon="monitor" compactSuffix={<TopbarIcon icon="flow" />} label="Flows runs"
           onClick={handleOpenFlowRuns} />
 
         <div style={{ width: '1px', background: 'var(--border)', height: '20px', margin: '0 10px' }}></div>
@@ -1252,7 +1314,6 @@ export default function App() {
           compact={topbarCompact}
           icon="help"
           label="Help"
-          className=" belt-button-small"
           onClick={() => {
             const docsUrl = locale === 'ru'
               ? 'https://getbelt.dev/docs/ru/'
@@ -1264,10 +1325,11 @@ export default function App() {
       </div>
 
       <div style={{ display: 'flex', flexGrow: 1, overflow: 'hidden' }}>
-        <div style={{
-          width: `${sidebarWidth}px`,
-          minWidth: '180px',
+        <div className={`belt-sidebar${sidebarCollapsed ? ' belt-sidebar-collapsed' : ''}`} style={{
+          width: sidebarCollapsed ? '48px' : `${sidebarWidth}px`,
+          minWidth: sidebarCollapsed ? '48px' : '180px',
           maxWidth: '520px',
+          boxSizing: 'border-box',
           flexShrink: 0,
           background: 'var(--sidebar-bg)',
           borderRight: '1px solid var(--border)',
@@ -1275,13 +1337,18 @@ export default function App() {
           flexDirection: 'column',
           overflowY: 'auto'
         }}>
-          <div
-            onClick={() => toggleLeftGroup('connections')}
-            class="belt-section-title"
+          <button
+            type="button"
+            className="belt-sidebar-toggle"
+            onClick={() => changeSidebarCollapsed(!sidebarCollapsed)}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            {leftGroupsOpen.connections ? '▼' : '▶'} Connections
-          </div>
-          {leftGroupsOpen.connections && (
+            <TopbarIcon icon={sidebarCollapsed ? 'expand' : 'collapse'} />
+          </button>
+
+          {renderLeftGroupTitle('connections', 'conn', 'Connections')}
+          {!sidebarCollapsed && leftGroupsOpen.connections && (
 
             <div style={{ flexShrink: 0 }}>
               {renderSlashTree(buildTreeBySlash(connections, 'connections'))}
@@ -1291,13 +1358,8 @@ export default function App() {
             </div>
           )}
 
-          <div
-            onClick={() => toggleLeftGroup('models')}
-            class="belt-section-title"
-          >
-            {leftGroupsOpen.models ? '▼' : '▶'} Flows
-          </div>
-          {leftGroupsOpen.models && (
+          {renderLeftGroupTitle('models', 'flow', 'Flows')}
+          {!sidebarCollapsed && leftGroupsOpen.models && (
             <div style={{ flexShrink: 0 }}>
               {leftGroupsOpen.models && (
                 <div style={{ flexShrink: 0 }}>
@@ -1312,14 +1374,9 @@ export default function App() {
             </div>
           )}
 
-          <div
-            onClick={() => toggleLeftGroup('chains')}
-            class="belt-section-title"
-          >
-            {leftGroupsOpen.chains ? '▼' : '▶'} Process chains
-          </div>
+          {renderLeftGroupTitle('chains', 'chain', 'Process chains')}
 
-          {leftGroupsOpen.chains && (
+          {!sidebarCollapsed && leftGroupsOpen.chains && (
             <div style={{ flexShrink: 0 }}>
               {renderSlashTree(buildTreeBySlash(savedChains, 'process-chains'))}
               <div style={{ height: '60px' }} />
@@ -1327,7 +1384,7 @@ export default function App() {
           )}
         </div>
 
-        <div
+        {!sidebarCollapsed && <div
           onMouseDown={handleSidebarResizeStart}
           title="Resize sidebar"
           style={{
@@ -1337,7 +1394,7 @@ export default function App() {
             background: 'var(--border)',
             opacity: 0.7
           }}
-        />
+        />}
 
         {/* ПРАВАЯ РАБОЧАЯ ОБЛАСТЬ */}
         {/*<div style={{ flexGrow: 1, display: 'flex', flexDirection: 'column', background: 'var(--workspace-bg)' }}>*/}
@@ -1422,12 +1479,14 @@ export default function App() {
                     }}>
                       <button
                         onClick={handleApplyToStore}
-                        className="belt-button belt-button-warning"
+                        className="belt-action"
                       >
+                        <TopbarIcon icon="check" size={16} />
                         {t(locale, 'common.apply')}
                       </button>
 
-                      <button onClick={saveFlow} className="belt-button belt-button-success">
+                      <button onClick={saveFlow} className="belt-action belt-action-primary">
+                        <TopbarIcon icon="save" size={16} />
                         {t(locale, 'common.save')}
                       </button>
 
@@ -1435,9 +1494,10 @@ export default function App() {
 
                       <button
                         onClick={runFlow}
-                        className="belt-button belt-button-danger_run"
+                        className="belt-action belt-action-run"
                       >
-                        ▶ {t(locale, 'common.run')}
+                        <TopbarIcon icon="run" size={16} />
+                        {t(locale, 'common.run')}
                       </button>
                     </div>
 
@@ -1490,68 +1550,58 @@ export default function App() {
             )}
 
             {activeTab?.type === 'conn_form' && (
-
-
-              <div style={{ padding: '50px 30px', maxWidth: '600px' }}>
-
-                <div style={{
-                  position: 'absolute',
-                  top: 15,
-                  left: 15,
-                  zIndex: 5,
-                  display: 'flex',
-                  gap: '10px',
-                  background: 'var(--button-area)',
-                  padding: '8px',
-                  borderRadius: '5px',
-                  border: '1px solid var(--border)'
-                }}>
-                  {/*<div style={{ width: '10px', background: 'var(--border-strong)', margin: '0 5px' }}></div>*/}
+              <div style={{ height: '100%', padding: '15px', boxSizing: 'border-box', overflow: 'auto' }}>
+                <div className="belt-panel" style={{ width: 'fit-content' }}>
                   <button
                     onClick={testConnection}
-                    className="belt-button belt-button-warning"
+                    className="belt-action"
                   >
+                    <TopbarIcon icon="conn" size={16} />
                     {t(locale, 'common.test')}
                   </button>
                   <button onClick={saveConnection}
-                    className="belt-button belt-button-success">
+                    className="belt-action belt-action-primary">
+                    <TopbarIcon icon="save" size={16} />
                     {t(locale, 'common.save')}
                   </button>
                 </div>
 
-                <h3>
-                  Connection: {activeTab?.connData?.id ? `${newConnName} (${activeTab.connData.id})` : 'New connection'}
-                </h3>
-                <input
-                  placeholder="Name (for expml, source_postgres)"
-                  value={newConnName}
-                  onChange={(e) => setNewConnName(e.target.value)}
-                  style={{ width: '100%', padding: '10px', boxSizing: 'border-box', marginBottom: '15px', background: 'var(--input-bg)', color: 'var(--text)', border: '1px solid var(--border-strong)' }}
-                />
-                <select
-                  value={connectionType}
-                  onChange={(e) => handleConnectionTypeChange(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '10px',
-                    marginBottom: '15px',
-                    background: 'var(--input-bg)',
-                    color: 'var(--text)',
-                    border: '1px solid var(--border-strong)'
-                  }}
-                >
-                  <option value="" disabled>Select connetion type</option>
-                  <option value="postgres">Postgres</option>
-                  <option value="clickhouse">ClickHouse</option>
-                  <option value="python">Python</option>
-                  <option value="file">File</option>
-                </select>
-                <textarea
-                  value={newConnConfig}
-                  onChange={(e) => setNewConnConfig(e.target.value)}
-                  rows="20"
-                  style={{ width: '100%', padding: '10px', background: 'var(--editor-bg)', color: 'var(--text-code)', border: '1px solid var(--border-strong)', fontFamily: 'monospace' }}
-                />
+                <div style={{ maxWidth: '600px' }}>
+                  <h3 style={{ margin: '20px 0 15px' }}>
+                    Connection: {activeTab?.connData?.id ? `${newConnName} (${activeTab.connData.id})` : 'New connection'}
+                  </h3>
+                  <input
+                    placeholder="Name (for expml, source_postgres)"
+                    value={newConnName}
+                    onChange={(e) => setNewConnName(e.target.value)}
+                    style={{ width: '100%', padding: '10px', boxSizing: 'border-box', marginBottom: '15px', background: 'var(--input-bg)', color: 'var(--text)', border: '1px solid var(--border-strong)' }}
+                  />
+                  <select
+                    value={connectionType}
+                    onChange={(e) => handleConnectionTypeChange(e.target.value)}
+                    style={{
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      padding: '10px',
+                      marginBottom: '15px',
+                      background: 'var(--input-bg)',
+                      color: 'var(--text)',
+                      border: '1px solid var(--border-strong)'
+                    }}
+                  >
+                    <option value="" disabled>Select connetion type</option>
+                    <option value="postgres">Postgres</option>
+                    <option value="clickhouse">ClickHouse</option>
+                    <option value="python">Python</option>
+                    <option value="file">File</option>
+                  </select>
+                  <textarea
+                    value={newConnConfig}
+                    onChange={(e) => setNewConnConfig(e.target.value)}
+                    rows="20"
+                    style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical', padding: '10px', background: 'var(--editor-bg)', color: 'var(--text-code)', border: '1px solid var(--border-strong)', fontFamily: 'monospace' }}
+                  />
+                </div>
               </div>
             )}
 
@@ -1559,8 +1609,6 @@ export default function App() {
               <MonitoringTab
                 API_URL={API_URL}
                 activeTab={activeTab}
-                addTab={addTab}
-                setActiveTab={setActiveTab}
               />
             )}
 
@@ -1589,18 +1637,14 @@ export default function App() {
           </div>
         </div>
 
-
-
-      </div >
-      {
-        showSettings && (
+        {showSettings && (
           <SettingsModal
             API_URL={API_URL}
             email={currentUserEmail}
             onClose={() => setShowSettings(false)}
           />
-        )
-      }
+        )}
+      </div >
     </div >
   );
 }

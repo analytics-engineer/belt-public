@@ -5,6 +5,7 @@ import useStore from './store';
 import ColumnMenu from './ColumnMenu';
 
 import 'ag-grid-community/styles/ag-theme-alpine.css';
+import { TopbarIcon } from './TopbarButton';
 
 const PAGE_SIZE = 100;
 
@@ -41,8 +42,12 @@ const UniversalTable = ({
   connId,
   tableName,
   filters = {},
+  onBack,
+  backText = 'Back',
   onOpenRow,
+  onRowDoubleClick,
   openButtonText = 'Open',
+  openButtonIcon,
   onRefreshTable,
   refreshTableLoading = false,
   refreshTableText = 'Refresh table',
@@ -58,6 +63,7 @@ const UniversalTable = ({
   preserveSelectionOnRowsChange = false,
   syncOperationsSelection = false,
   openButtonText2 = 'Open 2',
+  openButton2Danger = false,
 
   // For server-side pagination via an external store, later use in Data manage
   totalRows,
@@ -466,7 +472,7 @@ const UniversalTable = ({
     return JSON.stringify(row);
   }, []);
 
-  useEffect(() => {
+  const applyExternalSelection = useCallback(() => {
     if (!isSelectedRowControlled || !gridApiRef.current) return;
 
     const api = gridApiRef.current;
@@ -481,7 +487,11 @@ const UniversalTable = ({
     api.forEachNode((node) => {
       node.setSelected(getRowIdentity(node.data) === selectedIdentity);
     });
-  }, [isSelectedRowControlled, selectedRowExternal, rowData, getRowIdentity]);
+  }, [isSelectedRowControlled, selectedRowExternal, getRowIdentity]);
+
+  useEffect(() => {
+    applyExternalSelection();
+  }, [applyExternalSelection, rowData]);
 
   useEffect(() => {
     if (!isServerMode) return;
@@ -599,7 +609,7 @@ const UniversalTable = ({
     }
   };
 
-  const hasToolbarButtons = Boolean(onOpenRow || onOpenRow2 || onRefreshTable);
+  const hasToolbarButtons = Boolean(onBack || onOpenRow || onOpenRow2 || onRefreshTable);
   // Tables without a toolbar get the menu once a column is dragged out, so it can be brought back.
   const showColumnMenu = columnKeys.length > 0 && (hasToolbarButtons || hasHiddenColumns);
 
@@ -668,40 +678,58 @@ const UniversalTable = ({
 
       {(hasToolbarButtons || showColumnMenu) && (
         <div style={{ marginBottom: '10px', display: 'flex', gap: '10px', alignItems: 'center' }}>
-          {onOpenRow && (
-            <button
-              disabled={!effectiveSelectedRow}
-              onClick={() => onOpenRow(effectiveSelectedRow)}
-              className="belt-button"
-            >
-              {openButtonText}
-            </button>
-          )}
-
-          {onOpenRow2 && (
-            <button
-              disabled={!effectiveSelectedRow}
-              onClick={() => onOpenRow2(effectiveSelectedRow)}
-              className="belt-button"
-            >
-              {openButtonText2}
-            </button>
-          )}
-
-          {onRefreshTable && (
-            <>
-              {(onOpenRow || onOpenRow2) && (
-                <div style={{ width: '1px', background: 'var(--border)', height: '20px', margin: '0 10px' }}></div>
+          {hasToolbarButtons && (
+            <div className="belt-panel">
+              {onBack && (
+                <button
+                  onClick={onBack}
+                  title={backText}
+                  aria-label={backText}
+                  className="belt-action belt-action-round"
+                >
+                  <TopbarIcon icon="back" size={18} />
+                </button>
               )}
 
-              <button
-                onClick={onRefreshTable}
-                disabled={refreshTableLoading}
-                className="belt-button belt-button-warning"
-              >
-                {refreshTableLoading ? 'Loading...' : refreshTableText}
-              </button>
-            </>
+              {onOpenRow && (
+                <button
+                  disabled={!effectiveSelectedRow}
+                  onClick={() => onOpenRow(effectiveSelectedRow)}
+                  title={openButtonIcon ? openButtonText : undefined}
+                  aria-label={openButtonText}
+                  className={`belt-action ${openButtonIcon ? 'belt-action-round' : 'belt-action-primary'}`}
+                >
+                  {openButtonIcon ? <TopbarIcon icon={openButtonIcon} size={18} /> : openButtonText}
+                </button>
+              )}
+
+              {onOpenRow2 && (
+                <button
+                  disabled={!effectiveSelectedRow}
+                  onClick={() => onOpenRow2(effectiveSelectedRow)}
+                  className={`belt-action${openButton2Danger ? ' belt-action-danger' : ''}`}
+                >
+                  {openButtonText2}
+                </button>
+              )}
+
+              {onRefreshTable && (
+                <>
+                  {(onOpenRow || onOpenRow2) && (
+                    <div style={{ width: '1px', background: 'var(--border)', height: '20px', margin: '0 10px' }}></div>
+                  )}
+
+                  <button
+                    onClick={onRefreshTable}
+                    disabled={refreshTableLoading}
+                    className="belt-action"
+                  >
+                    <TopbarIcon icon="refresh" size={16} />
+                    {refreshTableLoading ? 'Loading...' : refreshTableText}
+                  </button>
+                </>
+              )}
+            </div>
           )}
 
           {showColumnMenu && (
@@ -740,6 +768,8 @@ const UniversalTable = ({
             const selected = event.api.getSelectedRows()[0] || null;
             setSelectedRequestRow(selected);
           }}
+          onFirstDataRendered={applyExternalSelection}
+          onRowDoubleClicked={(params) => params.data && onRowDoubleClick?.(params.data)}
           onCellClicked={(params) => {
             setSelectedRequestRow(params.data || null);
 
@@ -815,28 +845,14 @@ const UniversalTable = ({
             title="Calculate total rows"
             disabled={loading || countLoading}
             onClick={loadTotalCount}
-            style={{
-              background: 'transparent',
-              color: 'var(--text)',
-              border: '1px solid var(--border)',
-              padding: '5px 9px',
-              borderRadius: '3px',
-              cursor: (loading || countLoading) ? 'not-allowed' : 'pointer'
-            }}
+            className="belt-action belt-action-small"
           >
             {countLoading ? '…' : '↻'}
           </button>
           <button
             disabled={!canPrev || loading}
             onClick={() => goToOffset(currentOffset - currentLimit)}
-            style={{
-              background: canPrev ? 'var(--primary)' : 'var(--border-tab)',
-              color: 'var(--text-light)',
-              border: 'none',
-              padding: '5px 12px',
-              borderRadius: '3px',
-              cursor: canPrev ? 'pointer' : 'not-allowed'
-            }}
+            className="belt-action belt-action-small"
           >
             ←
           </button>
@@ -844,14 +860,7 @@ const UniversalTable = ({
           <button
             disabled={!canNext || loading}
             onClick={() => goToOffset(currentOffset + currentLimit)}
-            style={{
-              background: canNext ? 'var(--primary)' : 'var(--border-tab)',
-              color: 'var(--text-light)',
-              border: 'none',
-              padding: '5px 12px',
-              borderRadius: '3px',
-              cursor: canNext ? 'pointer' : 'not-allowed'
-            }}
+            className="belt-action belt-action-small"
           >
             →
           </button>

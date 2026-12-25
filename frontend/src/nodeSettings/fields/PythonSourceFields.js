@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import useStore from '../../store'
 import { t } from '../../i18n';
 import PythonScriptEditor from './PythonScriptEditor';
+import { TopbarIcon } from '../../TopbarButton';
 
 const inputStyle = {
   width: '100%',
@@ -97,11 +98,13 @@ export default function PythonSourceFields({
           </select>
 
           <div style={{ display: 'flex', gap: '20px' }}>
-            <button type="button" onClick={handleDownloadPythonFile} className="belt-button belt-button-warning">
+            <button type="button" onClick={handleDownloadPythonFile} className="belt-action">
+              <TopbarIcon icon="download" size={16} />
               {t(locale, 'common.download')}
             </button>
 
-            <button type="button" onClick={handleDeletePythonFile} className="belt-button belt-button-danger_run">
+            <button type="button" onClick={handleDeletePythonFile} className="belt-action belt-action-danger">
+              <TopbarIcon icon="trash" size={16} />
               {t(locale, 'common.delete')}
             </button>
 
@@ -109,7 +112,7 @@ export default function PythonSourceFields({
               type="button"
               onClick={toggleCode}
               disabled={!formData.script_path}
-              className="belt-button"
+              className="belt-action"
             >
               {codeVisible ? 'Hide code' : 'Code'}
             </button>
@@ -140,7 +143,7 @@ export default function PythonSourceFields({
       </div>
 
       <div>
-        <div style={{ marginBottom: '20px', marginTop: ' -80px' }}>
+        <div style={{ marginBottom: '20px', marginTop: '-81px' }}>
           <label style={{ display: 'block', marginBottom: '8px' }}>Name for new Python script:</label>
           <div style={{ display: 'flex' }}>
             <input
@@ -166,7 +169,8 @@ export default function PythonSourceFields({
 
 
           </div>
-          <button type="button" onClick={handleUploadPythonFile} className="belt-button belt-button-success">
+          <button type="button" onClick={handleUploadPythonFile} className="belt-action">
+            <TopbarIcon icon="upload" size={16} />
             {t(locale, 'common.upload')}
           </button>
         </div>

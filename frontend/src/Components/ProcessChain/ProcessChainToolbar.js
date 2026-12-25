@@ -1,9 +1,13 @@
 import React from 'react';
 import useStore from '../../store';
 import { t } from '../../i18n';
+import { loadLatestChainRun } from '../Monitoring/ChainRunsArchive';
+import { TopbarIcon } from '../../TopbarButton';
 
 export default function ProcessChainToolbar({
     activeTab,
+    activeChainId,
+    apiUrl,
     isChainMonitoring,
     addNode,
     handleApplyToStore,
@@ -12,6 +16,32 @@ export default function ProcessChainToolbar({
     onOpenNotifications
 }) {
     const { setChainMonitorState, requestChainRunsRefresh, locale } = useStore();
+
+    const openMonitoring = async () => {
+        const tabId = activeTab.id;
+        setChainMonitorState(tabId, { mode: 'monitoring' });
+        if (!activeChainId) return;
+
+        try {
+            const latest = await loadLatestChainRun(apiUrl, activeChainId);
+            if (!latest) return;
+
+            // Состояние берём после загрузки: дерево могли раскрыть, пока шёл запрос.
+            const current = useStore.getState().chainMonitorByTab[tabId];
+            setChainMonitorState(tabId, {
+                expanded: {
+                    ...current?.expanded,
+                    ...Object.fromEntries(latest.expandedKeys.map((key) => [key, true]))
+                },
+                runsByDay: { ...current?.runsByDay, [latest.dateKey]: latest.runs },
+                selectedRunId: latest.runId,
+                selectedDateKey: latest.dateKey,
+                selectedRunDetails: latest.details
+            });
+        } catch (err) {
+            alert('Load latest run error: ' + (err.response?.data?.detail || err.message));
+        }
+    };
 
     return (
         <div style={{
@@ -30,15 +60,17 @@ export default function ProcessChainToolbar({
                 <>
                     <button
                         onClick={() => setChainMonitorState(activeTab.id, { mode: 'modeling' })}
-                        className="belt-button belt-button-warning"
+                        className="belt-action"
                     >
+                        <TopbarIcon icon="back" size={16} />
                         {t(locale, 'common.modeling')}
                     </button>
 
                     <button
                         onClick={() => requestChainRunsRefresh(activeTab.id)}
-                        className="belt-button belt-button-warning"
+                        className="belt-action"
                     >
+                        <TopbarIcon icon="refresh" size={16} />
                         {t(locale, 'common.refreshDay')}
                     </button>
 
@@ -48,20 +80,23 @@ export default function ProcessChainToolbar({
                 </>
             ) : (
                 <>
-                    <button onClick={() => addNode('FlowStep')}>
-                        + Add Node
+                    <button className="belt-action" onClick={() => addNode('FlowStep')}>
+                        <TopbarIcon icon="plus" size={16} />
+                        Add Node
                     </button>
 
                     <div style={{ width: '1px', background: 'var(--border-strong)', margin: '0 5px' }}></div>
 
                     <button
                         onClick={handleApplyToStore}
-                        className="belt-button belt-button-warning"
+                        className="belt-action"
                     >
+                        <TopbarIcon icon="check" size={16} />
                         {t(locale, 'common.apply')}
                     </button>
 
-                    <button onClick={saveFlow} className="belt-button belt-button-success">
+                    <button onClick={saveFlow} className="belt-action belt-action-primary">
+                        <TopbarIcon icon="save" size={16} />
                         {t(locale, 'common.save')}
                     </button>
 
@@ -69,24 +104,27 @@ export default function ProcessChainToolbar({
 
                     <button
                         onClick={runFlow}
-                        className="belt-button belt-button-danger_run"
+                        className="belt-action belt-action-run"
                     >
-                        ▶ {t(locale, 'common.run')}
+                        <TopbarIcon icon="run" size={16} />
+                        {t(locale, 'common.run')}
                     </button>
 
                     <div style={{ width: '1px', background: 'var(--border-strong)', margin: '0 5px' }}></div>
                     <button
-                        onClick={() => setChainMonitorState(activeTab.id, { mode: 'monitoring' })}
-                        className="belt-button belt-button-warning"
+                        onClick={openMonitoring}
+                        className="belt-action"
                     >
+                        <TopbarIcon icon="monitor" size={16} />
                         {t(locale, 'common.monitoring')}
                     </button>
 
                     <button
                         type="button"
                         onClick={onOpenNotifications}
-                        className="belt-button belt-button-warning"
+                        className="belt-action"
                     >
+                        <TopbarIcon icon="bell" size={16} />
                         Notifications
                     </button>
                 </>

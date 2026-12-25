@@ -715,7 +715,7 @@ ALTER TABLE public.transfer_packages ALTER COLUMN id ADD GENERATED ALWAYS AS IDE
 CREATE TABLE public.user_settings (
     user_id bigint NOT NULL,
     display_name text,
-    theme_code text DEFAULT 'dark'::text NOT NULL,
+    theme_code text DEFAULT 'grey'::text NOT NULL,
     updated_at timestamp without time zone DEFAULT now(),
     locale_code text DEFAULT 'en'::text NOT NULL
 );
@@ -1182,6 +1182,23 @@ CREATE TABLE public.git_commits (
 
 
 ALTER TABLE public.git_commits OWNER TO postgres;
+
+
+--
+-- Name: app_logo; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.app_logo (
+    id smallint DEFAULT 1 PRIMARY KEY,
+    mime_type text NOT NULL,
+    file_data bytea NOT NULL,
+    updated_by bigint REFERENCES public.app_users(id),
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT app_logo_single_row_check CHECK (id = 1)
+);
+
+
+ALTER TABLE public.app_logo OWNER TO postgres;
 
 
 -- Completed on 2026-09-07 19:08:24 MSK

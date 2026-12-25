@@ -137,7 +137,7 @@ export default function PostgresTransformationTargetFields({
       </div>
 
       <div>
-        <div style={{ marginBottom: '20px', marginTop: '-80px' }}>
+        <div style={{ marginBottom: '20px', marginTop: '-81px' }}>
           <label style={{ display: 'block', marginBottom: '8px' }}>Postgres version:</label>
           <input
             type="text"

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import LineageViewer from './LineageViewer';
 import useStore from './store';
+import { TopbarIcon } from './TopbarButton';
 
 export default function LineageTab({ API_URL, connections = [] }) {
   const lineageData = useStore((state) => state.lineageData);
@@ -71,95 +72,100 @@ export default function LineageTab({ API_URL, connections = [] }) {
     }
   };
 
-  const selectStyle = {
-    width: '280px',
-    background: 'var(--input-bg)',
-    color: 'var(--text)',
-    border: '1px solid var(--border)',
-    borderRadius: '3px',
-    padding: '6px'
-  };
-
   const lineageButtons = [
-    { mode: 'objects', label: loading && lineageMode === 'objects' ? 'Loading...' : 'Object Lineage' },
-    { mode: 'flows', label: loading && lineageMode === 'flows' ? 'Loading...' : 'Flow Lineage' },
-    { mode: 'detailed', label: loading && lineageMode === 'detailed' ? 'Loading...' : 'Detailed Lineage' },
+    { mode: 'objects', icon: 'pack', label: loading && lineageMode === 'objects' ? 'Loading...' : 'Object Lineage' },
+    { mode: 'flows', icon: 'flow', label: loading && lineageMode === 'flows' ? 'Loading...' : 'Flow Lineage' },
+    { mode: 'detailed', icon: 'details', label: loading && lineageMode === 'detailed' ? 'Loading...' : 'Detailed Lineage' },
   ];
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', padding: '10px', background: 'var(--app-bg)', color: 'var(--text)' }}>
-    <div style={{ display: 'flex', gap: '12px', alignItems: 'end', marginBottom: '20px', flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ marginBottom: '5px', fontSize: '12px', color: 'var(--text-muted)' }}>Connection</div>
-          <select
-            value={connectionId}
-            onChange={(e) => {
-              setLineageData({
-                connectionId: e.target.value,
-                objectName: ''
-              });
-              setObjects([]);
-            }}
-            style={selectStyle}
-          >
-            <option value="">Select connection</option>
-            {connections.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.id} {c.name ? `/ ${c.name}` : ''}
-              </option>
-            ))}
-          </select>
+    <div style={{ position: 'relative', height: '100%', overflow: 'hidden', background: 'var(--app-bg)', color: 'var(--text)' }}>
+      <LineageViewer
+        flowBlocks={flowBlocks}
+        connections={connections}
+        mode={lineageMode}
+      />
+
+      <div style={{
+        position: 'absolute',
+        top: 15,
+        left: 15,
+        right: 15,
+        zIndex: 5,
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'flex-start',
+        gap: '8px',
+        pointerEvents: 'none'
+      }}>
+        <div className="belt-panel">
+          <label>
+            Connection
+            <select
+              value={connectionId}
+              onChange={(e) => {
+                setLineageData({
+                  connectionId: e.target.value,
+                  objectName: ''
+                });
+                setObjects([]);
+              }}
+            >
+              <option value="">Select connection</option>
+              {connections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.id} {c.name ? `/ ${c.name}` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Object
+            <select
+              value={objectName}
+              onFocus={loadObjects}
+              onChange={(e) => setLineageData({ objectName: e.target.value })}
+              disabled={!connectionId}
+            >
+              <option value="">{loadingObjects ? 'Loading...' : 'Select object'}</option>
+              {objects.map((obj) => (
+                <option key={obj.object_name} value={obj.object_name}>
+                  {obj.object_name}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
-        <div>
-          <div style={{ marginBottom: '5px', fontSize: '12px', color: 'var(--text-muted)' }}>Object</div>
-          <select
-            value={objectName}
-            onFocus={loadObjects}
-            onChange={(e) => setLineageData({ objectName: e.target.value })}
-            style={selectStyle}
-            disabled={!connectionId}
-          >
-            <option value="">{loadingObjects ? 'Loading...' : 'Select object'}</option>
-            {objects.map((obj) => (
-              <option key={obj.object_name} value={obj.object_name}>
-                {obj.object_name}
-              </option>
-            ))}
-          </select>
+        <div className="belt-panel">
+          {lineageButtons.map((button) => (
+            <button
+              key={button.mode}
+              type="button"
+              onClick={() => handleBuildLineage(button.mode)}
+              disabled={!canBuildLineage || loading}
+              className={`belt-action${button.mode === lineageMode ? ' belt-action-primary' : ''}`}
+            >
+              <TopbarIcon icon={button.icon} size={16} />
+              {button.label}
+            </button>
+          ))}
+
+          {flowBlocks.length > 0 && (
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              Flows count: {flowBlocks.length}
+            </span>
+          )}
         </div>
 
-        {lineageButtons.map((button) => (
-          <button
-            key={button.mode}
-            type="button"
-            onClick={() => handleBuildLineage(button.mode)}
-            disabled={!canBuildLineage || loading}
-            className="belt-button"
-          >
-            {button.label}
-          </button>
-        ))}
-
-        {flowBlocks.length > 0 && (
-          <span style={{ fontSize: 12, opacity: 0.7 }}>
-            Flows count: {flowBlocks.length}
-          </span>
+        {errorText && (
+          <div style={{ flexBasis: '100%', display: 'flex' }}>
+            <div className="belt-panel" style={{ color: '#ff7777' }}>
+              {errorText}
+            </div>
+          </div>
         )}
-      </div>
-
-      {errorText && (
-        <div style={{ color: '#ff7777', marginBottom: 8 }}>
-          {errorText}
-        </div>
-      )}
-
-      <div style={{ flex: 1, minHeight: 500 }}>
-        <LineageViewer
-          flowBlocks={flowBlocks}
-          connections={connections}
-          mode={lineageMode}
-        />
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import useStore from './store';
 import { t } from './i18n';
 import GitCommits from './GitCommits';
+import { TopbarIcon } from './TopbarButton';
 
 export default function TransferPackagesTab({
   API_URL,
@@ -611,12 +612,6 @@ export default function TransferPackagesTab({
     ? selectedObjectIds[selectionModal]
     : [];
 
-  const objectSelectionButtonStyle = {
-    background: 'var(--border-strong)',
-    color: 'var(--text)',
-    border: '1px solid var(--border-strong)'
-  };
-
   return (
     <div style={{ padding: '20px', color: 'var(--text)' }}>
       <div style={{ display: 'flex', gap: '40px' }}>
@@ -729,10 +724,11 @@ export default function TransferPackagesTab({
 
                     <div style={{ marginTop: '20px' }}>
                       <button
-                        className="belt-button belt-button-success"
+                        className="belt-action belt-action-primary"
                         onClick={uploadPackage}
                         disabled={!importFile || loading}
                       >
+                        <TopbarIcon icon="upload" size={16} />
                         {loading ? t(locale, 'common.loading') : t(locale, 'common.deployUpload')}
                       </button>
                     </div>
@@ -748,21 +744,23 @@ export default function TransferPackagesTab({
                 {uploadedPackage?.status === 'uploaded' && (
                   <div style={{ marginTop: '20px' }}>
                     <button
-                      className="belt-button belt-button-success"
+                      className="belt-action belt-action-primary"
                       onClick={validatePackage}
                       disabled={validating}
                     >
+                      <TopbarIcon icon="check" size={16} />
                       {validating
                         ? `${t(locale, 'common.deployValidate')}...`
                         : t(locale, 'common.deployValidate')}
                     </button>
 
                     <button
-                      className="belt-button"
+                      className="belt-action belt-action-danger"
                       onClick={deletePackage}
                       disabled={deleting}
                       style={{ marginLeft: '10px' }}
                     >
+                      <TopbarIcon icon="trash" size={16} />
                       {deleting
                         ? `${t(locale, 'common.deployDelete')}...`
                         : t(locale, 'common.deployDelete')}
@@ -780,21 +778,23 @@ export default function TransferPackagesTab({
 
                     <div style={{ marginTop: '20px' }}>
                       <button
-                        className="belt-button belt-button-success"
+                        className="belt-action belt-action-primary"
                         onClick={applyPackage}
                         disabled={applying}
                       >
+                        <TopbarIcon icon="check" size={16} />
                         {applying
                           ? `${t(locale, 'common.deployApply')}...`
                           : t(locale, 'common.deployApply')}
                       </button>
 
                       <button
-                        className="belt-button"
+                        className="belt-action belt-action-danger"
                         onClick={deletePackage}
                         disabled={deleting}
                         style={{ marginLeft: '10px' }}
                       >
+                        <TopbarIcon icon="trash" size={16} />
                         {deleting
                           ? `${t(locale, 'common.deployDelete')}...`
                           : t(locale, 'common.deployDelete')}
@@ -840,9 +840,8 @@ export default function TransferPackagesTab({
                 </label>
 
                 <button
-                  className="belt-button"
+                  className="belt-action belt-action-small"
                   onClick={() => openSelectionModal('connections')}
-                  style={objectSelectionButtonStyle}
                 >
                   {t(locale, 'common.deploySelect')}
                 </button>
@@ -869,9 +868,8 @@ export default function TransferPackagesTab({
                 </label>
 
                 <button
-                  className="belt-button"
+                  className="belt-action belt-action-small"
                   onClick={() => openSelectionModal('flows')}
-                  style={objectSelectionButtonStyle}
                 >
                   {t(locale, 'common.deploySelect')}
                 </button>
@@ -899,9 +897,8 @@ export default function TransferPackagesTab({
                 </label>
 
                 <button
-                  className="belt-button"
+                  className="belt-action belt-action-small"
                   onClick={() => openSelectionModal('chains')}
-                  style={objectSelectionButtonStyle}
                 >
                   {t(locale, 'common.deploySelect')}
                 </button>
@@ -928,9 +925,8 @@ export default function TransferPackagesTab({
                 </label>
 
                 <button
-                  className="belt-button"
+                  className="belt-action belt-action-small"
                   onClick={() => openSelectionModal('python_files')}
-                  style={objectSelectionButtonStyle}
                 >
                   {t(locale, 'common.deploySelect')}
                 </button>
@@ -955,10 +951,11 @@ export default function TransferPackagesTab({
 
               <div style={{ marginTop: '20px' }}>
                 <button
-                  className="belt-button belt-button-success"
+                  className="belt-action belt-action-primary"
                   onClick={createPackage}
                   disabled={loading || (gitMode && !description.trim())}
                 >
+                  <TopbarIcon icon="pack" size={16} />
                   {loading ? `${t(locale, 'common.deployBuild')}...` : t(locale, 'common.deployBuild')}
                 </button>
               </div>
@@ -994,7 +991,7 @@ export default function TransferPackagesTab({
             style={{
               width: '520px',
               maxHeight: '70vh',
-              background: '#ffffff',
+              background: 'var(--app-bg)',
               border: '1px solid var(--border)',
               borderRadius: '8px',
               padding: '20px',
@@ -1022,9 +1019,8 @@ export default function TransferPackagesTab({
               </h3>
 
               <button
-                className="belt-button"
+                className="belt-action belt-action-small"
                 onClick={() => setSelectionModal(null)}
-                style={objectSelectionButtonStyle}
               >
                 ×
               </button>
@@ -1047,17 +1043,16 @@ export default function TransferPackagesTab({
 
             <div style={{ marginTop: '15px' }}>
               <button
-                className="belt-button"
+                className="belt-action belt-action-small"
                 onClick={() => selectAllObjects(selectionModal)}
-                style={objectSelectionButtonStyle}
               >
                 {t(locale, 'common.deploySelectAll')}
               </button>
 
               <button
-                className="belt-button"
+                className="belt-action belt-action-small"
                 onClick={() => clearAllObjects(selectionModal)}
-                style={{ ...objectSelectionButtonStyle, marginLeft: '10px' }}
+                style={{ marginLeft: '10px' }}
               >
                 {t(locale, 'common.deployClearAll')}
               </button>
@@ -1113,10 +1108,10 @@ export default function TransferPackagesTab({
               }}
             >
               <button
-                className="belt-button belt-button-success"
+                className="belt-action belt-action-small belt-action-primary"
                 onClick={() => setSelectionModal(null)}
-                style={objectSelectionButtonStyle}
               >
+                <TopbarIcon icon="check" size={16} />
                 {t(locale, 'common.apply')}
               </button>
             </div>
@@ -1264,9 +1259,10 @@ export default function TransferPackagesTab({
                     <td style={{ padding: '10px', verticalAlign: 'top' }}>
                       {canDeploy && canDownload ? (
                         <button
-                          className="belt-button"
+                          className="belt-action belt-action-small"
                           onClick={() => downloadPackage(packageItem)}
                         >
+                          <TopbarIcon icon="download" size={16} />
                           {t(locale, 'common.deployDownload')}
                         </button>
                       ) : (
@@ -1275,11 +1271,12 @@ export default function TransferPackagesTab({
                       {canDeploy && gitMode && exportCreationEnabled &&
                         packageItem.direction === 'export' && !packageItem.commit_sha && (
                         <button
-                          className="belt-button belt-button-success"
+                          className="belt-action belt-action-small"
                           style={{ marginLeft: '8px' }}
                           onClick={() => pushPackage(packageItem)}
                           disabled={pushingId !== null}
                         >
+                          <TopbarIcon icon="upload" size={16} />
                           {pushingId === packageItem.id
                             ? `${t(locale, 'common.deployPush')}...`
                             : t(locale, packageItem.push_error
@@ -1315,7 +1312,7 @@ export default function TransferPackagesTab({
           </span>
 
           <button
-            className="belt-button"
+            className="belt-action belt-action-small"
             onClick={() => setPackagePage((current) => current - 1)}
             disabled={packagePage <= 1 || loadingPackages}
             title={`${t(locale, 'common.deployPage')} - 1`}
@@ -1324,7 +1321,7 @@ export default function TransferPackagesTab({
           </button>
 
           <button
-            className="belt-button"
+            className="belt-action belt-action-small"
             onClick={() => setPackagePage((current) => current + 1)}
             disabled={packagePage >= packagePages || loadingPackages}
             title={`${t(locale, 'common.deployPage')} + 1`}

@@ -48,7 +48,7 @@ function TabIcon({ tabKind }) {
 }
 
 export default function Tabs() {
-  const { tabs, activeTabId, setActiveTab, closeTab } = useStore();
+  const { tabs, activeTabId, setActiveTab, closeTab, closeAllTabs } = useStore();
 
   return (
     <div
@@ -62,6 +62,8 @@ export default function Tabs() {
         minWidth: 0
       }}
     >
+      {/* clip только по горизонтали: вкладки не вытесняют крестик и перекрывают рамку снизу. */}
+      <div style={{ display: 'flex', gap: '2px', flex: '1 1 auto', minWidth: 0, overflowX: 'clip' }}>
       {tabs.map((tab) => {
         const label = tab.title || '';
 
@@ -134,6 +136,35 @@ export default function Tabs() {
           </div>
         );
       })}
+      </div>
+
+      {tabs.length > 0 && (
+        <button
+          type="button"
+          onClick={closeAllTabs}
+          title="Close all tabs"
+          aria-label="Close all tabs"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flex: '0 0 auto',
+            padding: '3px 8px 4px',
+            background: 'var(--notactivetab-bg)',
+            color: 'var(--text)',
+            border: '1px solid var(--border-tab)',
+            borderBottom: 'none',
+            borderRadius: '5px 5px 0 0',
+            marginBottom: '-1px',
+            cursor: 'pointer',
+            fontSize: '18px',
+            lineHeight: 1,
+            boxSizing: 'border-box'
+          }}
+        >
+          ×
+        </button>
+      )}
     </div>
   );
 }

@@ -53,9 +53,10 @@ const normalizeResponse = (responseData) => {
   };
 };
 
+// У общих списков цепочек и потоков заголовка нет: он повторял бы название вкладки.
 const getLogTitle = (activeTab) => {
-  if (activeTab?.logLevel === 'journal_chain') {
-    return 'Chains';
+  if (['journal_chain', 'flow_runs_all'].includes(activeTab?.logLevel)) {
+    return '';
   }
 
   if (activeTab?.logLevel === 'chain_flow') {
@@ -70,14 +71,28 @@ const getLogTitle = (activeTab) => {
     return `Chain ${activeTab.chainId} -> Matrix`;
   }
 
-  if (activeTab?.logLevel === 'flow_runs_all') {
-    return 'Flows';
-  }
-
   return activeTab?.title || '';
 };
 
-export default function MonitoringTab({ API_URL, activeTab, addTab, setActiveTab }) {
+// Показывает текущий уровень вкладки: сам список или то, во что из него провалились.
+export default function MonitoringTab({ API_URL, activeTab }) {
+  const openMonitoringLevel = useStore((state) => state.openMonitoringLevel);
+  const closeMonitoringLevel = useStore((state) => state.closeMonitoringLevel);
+  const level = activeTab.levels?.at(-1);
+  const current = level || activeTab;
+
+  return (
+    <MonitoringLevel
+      key={`${current.id}:${activeTab.openKey}`}
+      API_URL={API_URL}
+      activeTab={current}
+      openLevel={(nextLevel) => openMonitoringLevel(activeTab.id, nextLevel)}
+      onBack={level ? () => closeMonitoringLevel(activeTab.id) : null}
+    />
+  );
+}
+
+function MonitoringLevel({ API_URL, activeTab, openLevel, onBack }) {
   const tableState = useStore((state) => state.monitoringTablesByTab[activeTab.id]);
   const setMonitoringTableState = useStore((state) => state.setMonitoringTableState);
   const locale = useStore((state) => state.locale);
@@ -220,19 +235,15 @@ export default function MonitoringTab({ API_URL, activeTab, addTab, setActiveTab
 
     const tabId = `flow-run-${flowRunId}-batches`;
 
-    addTab({
+    openLevel({
       endpointUrl: `${API_URL}/monitor/flow-run-batches?flow_run_id=${flowRunId}`,
       id: tabId,
       title: `Flow run ${flowRunId} / Batches`,
-      type: 'logs',
-      tabKind: 'monitor',
       logLevel: 'flow_run_batches',
       tableName: 'flow_run_batches',
       filters: {},
       flowRunId
     });
-
-    setActiveTab(tabId);
   };
 
   const handleOpenJournalChain = (row) => {
@@ -244,12 +255,10 @@ export default function MonitoringTab({ API_URL, activeTab, addTab, setActiveTab
 
     const tabId = `journal-chain-${chainId}-runs`;
 
-    addTab({
+    openLevel({
       endpointUrl: `${API_URL}/get_metadata_data/monitor_chain_runs`,
       id: tabId,
       title: `Chain ${chainId} / Runs`,
-      type: 'logs',
-      tabKind: 'monitor',
       logLevel: 'chain_runs',
       tableName: 'monitor_chain_runs',
       filters: {
@@ -257,8 +266,6 @@ export default function MonitoringTab({ API_URL, activeTab, addTab, setActiveTab
       },
       chainId
     });
-
-    setActiveTab(tabId);
   };
 
   const handleOpenJournalChainMatrix = (row) => {
@@ -270,18 +277,14 @@ export default function MonitoringTab({ API_URL, activeTab, addTab, setActiveTab
 
     const tabId = `journal-chain-${chainId}-matrix`;
 
-    addTab({
+    openLevel({
       id: tabId,
       title: `Chain ${chainId} Matrix`,
-      type: 'logs',
-      tabKind: 'monitor',
       logLevel: 'chain_matrix',
       endpointUrl: `${API_URL}/get_chain_matrix/${chainId}`,
       filters: {},
       chainId
     });
-
-    setActiveTab(tabId);
   };
 
   const handleSetChainRunStatus = async (row, newStatus) => {
@@ -356,12 +359,10 @@ export default function MonitoringTab({ API_URL, activeTab, addTab, setActiveTab
 
     const tabId = `journal-chain-run-${chainRunId}-flows`;
 
-    addTab({
+    openLevel({
       endpointUrl: `${API_URL}/get_metadata_data/monitor_flow_runs`,
       id: tabId,
       title: `Chain ${chainId} / Run ${chainRunId} / Flows`,
-      type: 'logs',
-      tabKind: 'monitor',
       logLevel: 'flow_runs',
       tableName: 'monitor_flow_runs',
       filters: {
@@ -370,8 +371,6 @@ export default function MonitoringTab({ API_URL, activeTab, addTab, setActiveTab
       chainId,
       chainRunId
     });
-
-    setActiveTab(tabId);
   };
 
   const handleOpenJournalFlow = (row) => {
@@ -386,12 +385,10 @@ export default function MonitoringTab({ API_URL, activeTab, addTab, setActiveTab
 
     const tabId = `journal-chain-run-${chainRunId}-flow-run-${flowRunId}-batches`;
 
-    addTab({
+    openLevel({
       endpointUrl: `${API_URL}/monitor/flow-run-batches?flow_run_id=${flowRunId}`,
       id: tabId,
       title: `Chain ${chainId} / Run ${chainRunId} / Flow ${flowId} / Batches`,
-      type: 'logs',
-      tabKind: 'monitor',
       logLevel: 'flow_run_batches',
       tableName: 'flow_run_batches',
       filters: {},
@@ -400,8 +397,6 @@ export default function MonitoringTab({ API_URL, activeTab, addTab, setActiveTab
       flowId,
       flowRunId
     });
-
-    setActiveTab(tabId);
   };
 
   const onOpenRow = activeTab.logLevel === 'journal_chain'
@@ -453,11 +448,15 @@ export default function MonitoringTab({ API_URL, activeTab, addTab, setActiveTab
     });
   };
 
+  const logTitle = getLogTitle(activeTab);
+
   return (
-    <div style={{ height: '100%', padding: '10px', background: 'var(--app-bg)', overflow: 'auto' }}>
-      <div style={{ color: 'var(--text)', margin: '0px', padding: '0px 0px 10px 10px' }}>
-        <span>{getLogTitle(activeTab)}</span>
-      </div>
+    <div style={{ height: '100%', padding: '15px', boxSizing: 'border-box', background: 'var(--app-bg)', overflow: 'auto' }}>
+      {logTitle && (
+        <div style={{ color: 'var(--text)', marginBottom: '10px' }}>
+          {logTitle}
+        </div>
+      )}
 
       {state.errorText && (
         <div style={{ marginBottom: '10px', padding: '10px', border: '1px solid var(--border)', background: 'var(--workspace-bg)', color: 'var(--danger)', borderRadius: '4px' }}>
@@ -489,10 +488,15 @@ export default function MonitoringTab({ API_URL, activeTab, addTab, setActiveTab
         refreshTableLoading={state.loading}
         refreshTableText= {t(locale, 'common.refresh')}
 
+        onBack={onBack}
+        backText={t(locale, 'common.back')}
         onOpenRow={onOpenRow}
+        onRowDoubleClick={activeTab.logLevel === 'chain_matrix' ? null : onOpenRow}
         openButtonText={openButtonText}
+        openButtonIcon={activeTab.logLevel === 'chain_matrix' ? undefined : 'down'}
         onOpenRow2={onOpenRow2}
         openButtonText2={openButtonText2}
+        openButton2Danger={['chain_matrix', 'chain_runs', 'flow_runs_all'].includes(activeTab.logLevel)}
       />
     </div>
   );

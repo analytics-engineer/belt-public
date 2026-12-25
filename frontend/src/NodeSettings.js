@@ -17,6 +17,7 @@ import ClickHouseTransformationSourceFields from './nodeSettings/fields/ClickHou
 import ClickHouseTransformationTargetFields from './nodeSettings/fields/ClickHouseTransformationTargetFields';
 import SqlEditor from './nodeSettings/fields/SqlEditor';
 import UniversalTable from './UniversalTable';
+import { TopbarIcon } from './TopbarButton';
 
 const NodeSettings = ({ activeTab, connections }) => {
   const {
@@ -642,9 +643,46 @@ const NodeSettings = ({ activeTab, connections }) => {
 
 
   return (
-    /*<div style={{ padding: '50px 30px', maxWidth: '600px', color: 'var(--text)' }}>*/
-    <div style={{ position: 'relative', padding: '50px 30px', width: '100%', height: '100%', maxWidth: 'none', boxSizing: 'border-box', overflowY: 'auto', color: 'var(--text)' }}>
-      <div style={{ margin: '25px 0 8px' }}> <span style={{ fontWeight: '600' }}>{activeFlowTypeName}: </span> {parentFlow?.title} <span>➜</span> {node.data.label}</div>
+    <div style={{ position: 'relative', padding: '15px', width: '100%', height: '100%', maxWidth: 'none', boxSizing: 'border-box', overflowY: 'auto', color: 'var(--text)' }}>
+      <div className="belt-panel" style={{ width: 'fit-content' }}>
+        <button
+          onClick={handleApply}
+          className="belt-action belt-action-primary"
+        >
+          <TopbarIcon icon="check" size={16} />
+          {t(locale, 'common.apply')}
+        </button>
+        {isFileSource && activeTab.flow_type === 'integration' && (
+          <>
+            <div style={{ width: '1px', background: 'var(--border)', height: '20px', margin: '0 2px' }}></div>
+            <button
+              type="button"
+              onClick={handleFilePreview}
+              disabled={filePreview.loading}
+              className="belt-action"
+            >
+              <TopbarIcon icon="details" size={16} />
+              Preview
+            </button>
+          </>
+        )}
+        {activeTab.flow_type === 'transformation' && node?.type === 'default' && (
+          <div style={{ width: '1px', background: 'var(--border)', height: '20px', margin: '0 2px' }}></div>
+        )}
+        {activeTab.flow_type === 'transformation' && node?.type === 'default' && (
+          <button
+            type="button"
+            onClick={handlePreviewSql}
+            disabled={sqlPreviewLoading}
+            className="belt-action"
+          >
+            <TopbarIcon icon="run" size={16} />
+            {sqlPreviewLoading ? t(locale, 'common.sqlExecuting') : t(locale, 'common.sqlTest')}
+          </button>
+        )}
+      </div>
+
+      <div style={{ margin: '20px 0 15px' }}> <span style={{ fontWeight: '600' }}>{activeFlowTypeName}: </span> {parentFlow?.title} <span>➜</span> {node.data.label}</div>
 
       {showConnection && (
         <div style={{ marginBottom: '20px', width: '600px' }}>
@@ -703,6 +741,7 @@ const NodeSettings = ({ activeTab, connections }) => {
                   onChange={(e) => handleChange('flow_id', e.target.value)}
                   style={{
                     width: '100%',
+                    boxSizing: 'border-box',
                     padding: '8px',
                     background: 'var(--input-bg)',
                     color: 'var(--text)',
@@ -920,8 +959,9 @@ const NodeSettings = ({ activeTab, connections }) => {
                 type="button"
                 onClick={handleTestTargetSql}
                 disabled={testsPreview.loading}
-                className="belt-button belt-button-warning"
+                className="belt-action"
               >
+                <TopbarIcon icon="run" size={16} />
                 {testsPreview.loading ? t(locale, 'common.sqlExecuting') : t(locale, 'common.sqlTest')}
               </button>
             )}
@@ -980,55 +1020,6 @@ const NodeSettings = ({ activeTab, connections }) => {
           )}
         </div>
       )}
-
-
-
-      <div style={{
-        position: 'absolute',
-        top: 15,
-        left: 15,
-        zIndex: 5,
-        display: 'flex',
-        gap: '10px',
-        background: 'var(--button-area)',
-        padding: '8px',
-        borderRadius: '5px',
-        border: '1px solid var(--border)'
-      }}>
-        <button
-          onClick={handleApply}
-          className="belt-button belt-button-warning"
-        >
-          {t(locale, 'common.apply')}
-        </button>
-        {isFileSource && activeTab.flow_type === 'integration' && (
-          <>
-            <div style={{ width: '1px', background: 'var(--border)', height: '20px', margin: '0 2px' }}></div>
-            <button
-              type="button"
-              onClick={handleFilePreview}
-              disabled={filePreview.loading}
-              className="belt-button belt-button-warning"
-            >
-              Preview
-            </button>
-          </>
-        )}
-        {activeTab.flow_type === 'transformation' && node?.type === 'default' && (
-          <div style={{ width: '1px', background: 'var(--border)', height: '20px', margin: '0 2px' }}></div>
-        )}
-        {activeTab.flow_type === 'transformation' && node?.type === 'default' && (
-          <button
-            type="button"
-            onClick={handlePreviewSql}
-            disabled={sqlPreviewLoading}
-            className="belt-button belt-button-warning"
-          >
-            {sqlPreviewLoading ? t(locale, 'common.sqlExecuting') : t(locale, 'common.sqlTest')}
-          </button>
-        )}
-      </div>
-
     </div >
   );
 };

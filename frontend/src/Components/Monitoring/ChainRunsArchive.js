@@ -1,6 +1,41 @@
 import React, { useEffect, useRef } from 'react';
 import axios from 'axios';
 
+const pad = (value) => String(value).padStart(2, '0');
+
+export function addOneDay(dateKey) {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const next = new Date(year, month - 1, day + 1);
+  return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`;
+}
+
+// Последний запуск цепочки в виде состояния мониторинга: дерево раскрыто до его дня, запуск выбран.
+export async function loadLatestChainRun(apiUrl, chainId) {
+  const latest = await axios.get(`${apiUrl}/get_metadata_data/monitor_chain_runs`, {
+    params: { chain_id: chainId, limit: 1, offset: 0 }
+  });
+  const run = latest.data.rows?.[0];
+  if (!run) return null;
+
+  const dateKey = String(run.started_at).slice(0, 10);
+  const [year, month] = dateKey.split('-').map(Number);
+
+  const [runs, details] = await Promise.all([
+    axios.get(`${apiUrl}/process-chains/${chainId}/runs`, {
+      params: { date_from: dateKey, date_to: addOneDay(dateKey) }
+    }),
+    axios.get(`${apiUrl}/process-chain-runs/${run.id}`)
+  ]);
+
+  return {
+    runId: run.id,
+    dateKey,
+    runs: runs.data,
+    details: details.data,
+    expandedKeys: [`year-${year}`, `month-${year}-${month - 1}`, dateKey]
+  };
+}
+
 export default function ChainRunsArchive({
   activeTabId,
   activeChainId,
@@ -9,7 +44,12 @@ export default function ChainRunsArchive({
   apiUrl
 }) {
   const lastRefreshRequestIdRef = useRef(null);
-  const monitorYears = [2026];
+  const selectedRunRef = useRef(null);
+  const firstYear = 2026;
+  const monitorYears = Array.from(
+    { length: Math.max(1, new Date().getFullYear() - firstYear + 1) },
+    (_, i) => firstYear + i
+  );
 
   const monitorMonths = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -24,21 +64,6 @@ export default function ChainRunsArchive({
     const mm = String(monthIndex + 1).padStart(2, '0');
     const dd = String(day).padStart(2, '0');
     return `${year}-${mm}-${dd}`;
-  };
-
-  const addOneDay = (dateKey) => {
-    const [year, month, day] = dateKey.split('-').map(Number);
-    const daysInMonth = new Date(year, month, 0).getDate();
-
-    if (day < daysInMonth) {
-      return `${year}-${String(month).padStart(2, '0')}-${String(day + 1).padStart(2, '0')}`;
-    }
-
-    if (month < 12) {
-      return `${year}-${String(month + 1).padStart(2, '0')}-01`;
-    }
-
-    return `${year + 1}-01-01`;
   };
 
   const toggleMonitorExpanded = (key) => {
@@ -157,6 +182,10 @@ export default function ChainRunsArchive({
     refreshRuns();
   }, [chainMonitorState?.refreshRunsRequestId]);
 
+  useEffect(() => {
+    selectedRunRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [chainMonitorState?.selectedRunId, chainMonitorState?.selectedDateKey]);
+
   const getRunStatusColor = (status) => {
     const s = String(status || '').toLowerCase();
 
@@ -221,6 +250,7 @@ export default function ChainRunsArchive({
                           return (
                             <div
                               key={run.id}
+                              ref={isSelectedRun ? selectedRunRef : null}
                               onClick={() => loadChainRunDetails(run.id, dateKey)}
                               style={{
                                 padding: '2px 2px 2px 15px',

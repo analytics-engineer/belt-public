@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useRef } from 'react';
+import React, { useMemo, useEffect } from 'react';
 import ReactFlow, {
   Background,
   Controls,
@@ -7,6 +7,8 @@ import ReactFlow, {
   Handle,
   useNodesState,
   useEdgesState,
+  useNodesInitialized,
+  useReactFlow,
 } from 'reactflow';
 import 'reactflow/dist/style.css';
 
@@ -615,13 +617,26 @@ function buildObjectsGraph(flowBlocks) {
   };
 }
 
+// Вписывает граф в экран, когда у всех блоков уже известны размеры.
+function FitGraph({ graph }) {
+  const { fitView } = useReactFlow();
+  const ready = useNodesInitialized();
+
+  useEffect(() => {
+    if (!ready || !graph.length) return undefined;
+
+    const timer = setTimeout(() => fitView({ padding: 0.08, duration: 300 }), 50);
+    return () => clearTimeout(timer);
+  }, [ready, graph, fitView]);
+
+  return null;
+}
+
 export default function LineageViewer({
   flowBlocks = [],
   connections = [],
   mode = 'objects',
 }) {
-  const reactFlowInstanceRef = useRef(null);
-
   const { nodes: computedNodes, edges: computedEdges } = useMemo(() => {
     if (mode === 'flows') {
       return buildFlowsGraph(flowBlocks);
@@ -642,27 +657,22 @@ export default function LineageViewer({
     setEdges(computedEdges);
   }, [computedNodes, computedEdges, setNodes, setEdges]);
 
-  useEffect(() => {
-    if (!reactFlowInstanceRef.current || !computedNodes.length) return;
-
-    setTimeout(() => {
-      reactFlowInstanceRef.current.fitView({
-        padding: 0.08,
-        duration: 300,
-      });
-    }, 0);
-  }, [computedNodes]);
-
-  if (!flowBlocks.length) {
-    return (
-      <div style={{ padding: 16, opacity: 0.7 }}>
-        No lineage data
-      </div>
-    );
-  }
-
   return (
-    <div style={{ width: '100%', height: '100%', minHeight: 500 }}>
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      {!flowBlocks.length && (
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          zIndex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: 0.7,
+          pointerEvents: 'none'
+        }}>
+          No lineage data
+        </div>
+      )}
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -678,10 +688,8 @@ export default function LineageViewer({
         preventScrolling={true}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
-        onInit={(instance) => {
-          reactFlowInstanceRef.current = instance;
-        }}
       >
+        <FitGraph graph={computedNodes} />
         <Background />
         <Controls />
       </ReactFlow>

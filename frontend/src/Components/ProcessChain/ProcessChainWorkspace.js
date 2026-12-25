@@ -4,6 +4,7 @@ import ProcessChainCanvas from './ProcessChainCanvas';
 import ProcessChainToolbar from './ProcessChainToolbar';
 import useStore from '../../store';
 import { t } from '../../i18n';
+import { TopbarIcon } from '../../TopbarButton';
 
 export default function ProcessChainWorkspace({
   activeTab,
@@ -170,6 +171,8 @@ export default function ProcessChainWorkspace({
     <>
       <ProcessChainToolbar
         activeTab={activeTab}
+        activeChainId={activeChainId}
+        apiUrl={apiUrl}
         isChainMonitoring={isChainMonitoring}
         addNode={addNode}
         handleApplyToStore={handleApplyToStore}
@@ -233,17 +236,20 @@ export default function ProcessChainWorkspace({
                 }}
               />
 
-              <button onClick={saveCron} disabled={cronLoading}>
+              <button className="belt-action" onClick={saveCron} disabled={cronLoading}>
+                <TopbarIcon icon="save" size={16} />
                 {t(locale, 'common.save')}
               </button>
 
               {chainSchedule?.enabled ? (
-                <button onClick={pauseCron} disabled={cronLoading}>
+                <button className="belt-action" onClick={pauseCron} disabled={cronLoading}>
+                  <TopbarIcon icon="pause" size={16} />
                   {t(locale, 'common.pause')}
                 </button>
               ) : (
-                <button onClick={enableCron} disabled={cronLoading}>
-                  <span style={{color: 'var(--text-muted)'}}> ▶ </span> {t(locale, 'common.cron')}
+                <button className="belt-action" onClick={enableCron} disabled={cronLoading}>
+                  <TopbarIcon icon="run" size={16} />
+                  {t(locale, 'common.cron')}
                 </button>
               )}
             </>
@@ -333,22 +339,20 @@ export default function ProcessChainWorkspace({
               </select>
               <button
                 type="button"
-                className="belt-button"
+                className="belt-action"
                 onClick={downloadCompletionHandler}
                 disabled={!activeTab.data?.completion_handler_path}
-                style={{
-                  background: 'var(--button-update)',
-                  color: 'var(--text-dark)'
-                }}
               >
+                <TopbarIcon icon="download" size={16} />
                 Download
               </button>
               <button
                 type="button"
-                className="belt-button belt-button-danger_run"
+                className="belt-action belt-action-danger"
                 onClick={deleteCompletionHandler}
                 disabled={!activeTab.data?.completion_handler_path}
               >
+                <TopbarIcon icon="trash" size={16} />
                 Delete
               </button>
             </div>
@@ -362,9 +366,10 @@ export default function ProcessChainWorkspace({
               />
               <button
                 type="button"
-                className="belt-button belt-button-success"
+                className="belt-action belt-action-primary"
                 onClick={uploadCompletionHandler}
               >
+                <TopbarIcon icon="upload" size={16} />
                 Upload
               </button>
             </div>
@@ -427,14 +432,10 @@ export default function ProcessChainWorkspace({
 
           <button
             type="button"
-            className="belt-button"
+            className="belt-action belt-action-primary"
             onClick={onCloseNodeSettings}
-            style={{
-              background: 'var(--border-strong)',
-              color: 'var(--text)',
-              border: '1px solid var(--border-strong)'
-            }}
           >
+            <TopbarIcon icon="check" size={16} />
             Apply
           </button>
         </div>

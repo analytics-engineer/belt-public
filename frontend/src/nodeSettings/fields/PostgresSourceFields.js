@@ -24,7 +24,8 @@ const textareaStyle = {
   background: 'var(--editor-bg)',
   color: 'var(--text-code)',
   border: '1px solid var(--border-strong)',
-  fontFamily: 'monospace'
+  fontFamily: 'monospace',
+  resize: 'vertical'
 };
 
 export default function PostgresSourceFields({
@@ -165,7 +166,7 @@ export default function PostgresSourceFields({
       </div>
 
       <div>
-        <div style={{ marginBottom: '20px', marginTop: '-80px' }}>
+        <div style={{ marginBottom: '20px', marginTop: '-81px' }}>
           <label style={{ display: 'block', marginBottom: '8px' }}>Mode:</label>
           <select
             value={formData.mode || 'full'}

@@ -4,6 +4,7 @@ import { python } from '@codemirror/lang-python';
 import { syntaxHighlighting } from '@codemirror/language';
 import { keymap } from '@codemirror/view';
 import { editorTheme, sqlHighlightStyle } from './SqlEditor';
+import { TopbarIcon } from '../../TopbarButton';
 
 export default function PythonScriptEditor({ scriptPath, apiUrl, height = '500px' }) {
   const [content, setContent] = useState('');
@@ -121,8 +122,9 @@ export default function PythonScriptEditor({ scriptPath, apiUrl, height = '500px
           type="button"
           onClick={saveFile}
           disabled={!isDirty || saving || loading}
-          className="belt-button belt-button-success"
+          className="belt-action belt-action-primary"
         >
+          <TopbarIcon icon="save" size={16} />
           {saving ? 'Saving...' : 'Save'}
         </button>
 
@@ -130,8 +132,9 @@ export default function PythonScriptEditor({ scriptPath, apiUrl, height = '500px
           type="button"
           onClick={handleReload}
           disabled={loading || saving}
-          className="belt-button"
+          className="belt-action"
         >
+          <TopbarIcon icon="refresh" size={16} />
           Reload
         </button>
 

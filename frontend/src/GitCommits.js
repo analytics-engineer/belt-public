@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { t } from './i18n';
+import { TopbarIcon } from './TopbarButton';
 
 const STATUS = {
   applied: { label: 'common.deployCommitApplied', background: '#e6fff3', color: '#0f8f6b' },
@@ -66,10 +67,11 @@ export default function GitCommits({ API_URL, locale, canDeploy }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
         <h3>{t(locale, 'common.deployCommits')}</h3>
         <button
-          className="belt-button"
+          className="belt-action"
           onClick={() => { setError(''); loadCommits(); }}
           disabled={loading || applyingSha !== null}
         >
+          <TopbarIcon icon="refresh" size={16} />
           {t(locale, 'common.deployCommitRefresh')}
         </button>
       </div>
@@ -137,10 +139,11 @@ export default function GitCommits({ API_URL, locale, canDeploy }) {
                   <td style={cell}>
                     {canDeploy && commit.status !== 'applied' ? (
                       <button
-                        className="belt-button belt-button-success"
+                        className="belt-action belt-action-small"
                         onClick={() => applyUpTo(commit.sha)}
                         disabled={loading || applyingSha !== null}
                       >
+                        <TopbarIcon icon="check" size={16} />
                         {applyingSha === commit.sha
                           ? `${t(locale, 'common.deployCommitApply')}...`
                           : t(locale, 'common.deployCommitApply')}

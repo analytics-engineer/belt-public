@@ -49,6 +49,7 @@ from backend.auth import (
 from backend.git_transfer import GitTransferError, prepare_repo
 from backend.routers.transfer_packages import get_transfer_mode, router as transfer_packages_router
 from backend.routers.git_commits import router as git_commits_router
+from backend.routers.logo import router as logo_router
 from backend.routers.stage import router as stage_router
 
 if str(PROJECT_ROOT) not in sys.path:
@@ -121,6 +122,8 @@ app.include_router(
 app.include_router(transfer_packages_router)
 
 app.include_router(git_commits_router)
+
+app.include_router(logo_router)
 
 app.include_router(stage_router)
 
@@ -1218,7 +1221,7 @@ def get_user_settings(request: Request):
                     return {
                         "user_id": None,
                         "display_name": "",
-                        "theme_code": "dark",
+                        "theme_code": "grey",
                         "locale_code": "en"
                     }
 
@@ -1234,14 +1237,14 @@ def get_user_settings(request: Request):
                     return {
                         "user_id": user_id,
                         "display_name": "",
-                        "theme_code": "dark",
+                        "theme_code": "grey",
                         "locale_code": "en"
                     }
 
                 return {
                     "user_id": user_id,
                     "display_name": row[0] or "",
-                    "theme_code": row[1] or "dark",
+                    "theme_code": row[1] or "grey",
                     "locale_code": row[2] or "en"
                 }
 
@@ -1254,7 +1257,7 @@ def save_user_settings(payload: dict, request: Request):
     issuer, subject = get_token_identity(request)
 
     display_name = payload.get("display_name")
-    theme_code = payload.get("theme_code", "dark")
+    theme_code = payload.get("theme_code", "grey")
     locale_code = payload.get("locale_code", "en")
 
     if locale_code not in ("en", "ru"):

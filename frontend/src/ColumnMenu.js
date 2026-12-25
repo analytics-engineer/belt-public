@@ -94,10 +94,10 @@ export default function ColumnMenu({
           )}
 
           <div style={{ display: 'flex', gap: '8px', padding: '8px 12px', borderTop: '1px solid var(--border)' }}>
-            <button type="button" className="belt-button belt-button-small" onClick={() => onHiddenChange([])}>
+            <button type="button" className="belt-action belt-action-small" onClick={() => onHiddenChange([])}>
               {t(locale, 'common.columnsShowAll')}
             </button>
-            <button type="button" className="belt-button belt-button-small" onClick={onReset}>
+            <button type="button" className="belt-action belt-action-small" onClick={onReset}>
               {t(locale, 'common.columnsReset')}
             </button>
           </div>
