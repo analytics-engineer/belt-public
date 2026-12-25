@@ -78,7 +78,7 @@ if [[ ! -f .env ]]; then
   BELT_CONNECTION_ENCRYPTION_KEY="$(openssl rand -base64 32 | tr -d '\n')"
 
   cat > .env <<EOF
-BELT_ENVIRONMENT=PROD
+BELT_ENVIRONMENT=DEV
 BELT_API_DOCS_ENABLED=false
 APP_ENV=production
 
@@ -112,10 +112,6 @@ OIDC_REQUIRED=true
 OIDC_ISSUER_URL=http://${SERVER_IP}:8080/realms/belt
 OIDC_CLIENT_ID=belt-frontend
 OIDC_JWKS_URL=http://keycloak:8080/realms/belt/protocol/openid-connect/certs
-
-BELT_TRANSFER_IMPORT_ENABLED=true
-BELT_TRANSFER_EXPORT_ENABLED=false
-BELT_TRANSFER_EXPORT_CREATION_ENABLED=false
 
 BELT_TRANSFER_MODE=packages
 BELT_GIT_REPO_URL=

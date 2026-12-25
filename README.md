@@ -28,14 +28,45 @@ apt update
 apt install -y git ca-certificates
 git clone https://github.com/analytics-engineer/belt-public.git
 cd belt-public
+bash deploy.cloud.sh <SERVER_IP>
+```
+
+Replace `<SERVER_IP>` with your server's public IPv4 address. No configuration is required: the installer creates `.env` with generated passwords, keys, and server URLs. By default, Belt runs as a development environment (`DEV`) and transfers objects as ZIP packages.
+
+#### Optional settings
+
+To change the defaults, create `.env` before the first run of the installer:
+
+```sh
 cp .env.example .env
 nano .env
 ```
 
-In `.env`, set the environment and, to transfer objects through Git, the repository settings:
+**Environment.** For a test or production server, set `BELT_ENVIRONMENT` to `TEST` or `PROD`:
 
 ```
 BELT_ENVIRONMENT=TEST
+```
+
+**Package import and export.** By default, these are set automatically for the selected environment:
+
+| Environment | Import | Download packages | Create packages |
+|---|---|---|---|
+| `DEV` | Yes | Yes | Yes |
+| `TEST` | Yes | Yes | No |
+| `PROD` | Yes | No | No |
+
+To turn off a feature that the environment allows, set its variable to `false`:
+
+```
+BELT_TRANSFER_IMPORT_ENABLED=false
+BELT_TRANSFER_EXPORT_ENABLED=false
+BELT_TRANSFER_EXPORT_CREATION_ENABLED=false
+```
+
+**Transfer through Git.** If your company transfers objects through a Git repository, set:
+
+```
 BELT_TRANSFER_MODE=git
 BELT_GIT_REPO_URL=https://github.com/<owner>/<objects-repository>.git
 BELT_GIT_BRANCH=main
@@ -43,19 +74,17 @@ BELT_GIT_USERNAME=<username>
 BELT_GIT_TOKEN=<token>
 ```
 
-`BELT_ENVIRONMENT` is `DEV`, `TEST`, or `PROD`. Use a separate private repository for objects. The installer fills in passwords, keys, and server URLs. Then run:
+Use a separate private repository for objects.
 
-```sh
-bash deploy.cloud.sh <SERVER_IP>
-```
+Then run `bash deploy.cloud.sh <SERVER_IP>`.
 
-Replace `<SERVER_IP>` with your server's public IPv4 address.
+#### What the installer does
 
 The installer:
 
 - Installs Docker Engine and the Docker Compose plugin if needed.
 - Synchronizes the checkout with `origin/main` using `git reset --hard`. This discards uncommitted changes to tracked files.
-- On the first run, adds random database and Keycloak administrator passwords and a connection-encryption key to `.env`. If there is no `.env`, creates one for `PROD` with ZIP package transfer.
+- On the first run, adds random database and Keycloak administrator passwords and a connection-encryption key to `.env`. If there is no `.env`, creates one for `DEV` with ZIP package transfer.
 - Enables OIDC authentication and configures Belt and Keycloak URLs using the supplied IP.
 - Generates `keycloak/belt-realm.json` from the template. Keycloak imports the `belt` realm and its clients on first startup; an existing realm is not overwritten.
 - Copies Python examples into `../belt_data/user_workspace/python_scripts/templates` once. You can edit or delete these copies; subsequent installer runs do not restore them. The initialization marker is stored outside the scripts directory, at `../belt_data/.examples_initialized`.
