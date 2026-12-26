@@ -225,10 +225,10 @@ class PythonFileContent(BaseModel):
     content: str
 
 
-def resolve_existing_python_script(request: Request, path: str) -> tuple[str, Path]:
-    base_dir = get_python_scripts_dir(request)
+def resolve_existing_file(request: Request, path: str, workspace_name: str) -> tuple[str, Path]:
+    base_dir = get_python_workspace_dir(request, workspace_name)
     safe_relative_path = validate_python_relative_path(path)
-    file_path = resolve_target_path(base_dir, safe_relative_path, "python_scripts")
+    file_path = resolve_target_path(base_dir, safe_relative_path, workspace_name)
 
     if not file_path.exists() or not file_path.is_file():
         raise HTTPException(status_code=404, detail="File not found")
@@ -236,9 +236,8 @@ def resolve_existing_python_script(request: Request, path: str) -> tuple[str, Pa
     return safe_relative_path, file_path
 
 
-@router.get("/python-file-content")
-def read_python_file_content(request: Request, path: str):
-    safe_relative_path, file_path = resolve_existing_python_script(request, path)
+def read_file_content(request: Request, path: str, workspace_name: str):
+    safe_relative_path, file_path = resolve_existing_file(request, path, workspace_name)
 
     if file_path.stat().st_size > MAX_PY_FILE_SIZE:
         raise HTTPException(status_code=400, detail="File is too large")
@@ -254,9 +253,8 @@ def read_python_file_content(request: Request, path: str):
     }
 
 
-@router.put("/python-file-content")
-def save_python_file_content(request: Request, payload: PythonFileContent):
-    safe_relative_path, file_path = resolve_existing_python_script(request, payload.path)
+def save_file_content(request: Request, payload: PythonFileContent, workspace_name: str):
+    safe_relative_path, file_path = resolve_existing_file(request, payload.path, workspace_name)
 
     data = payload.content.encode("utf-8")
 
@@ -278,3 +276,23 @@ def save_python_file_content(request: Request, payload: PythonFileContent):
         "status": "saved",
         "path": safe_relative_path
     }
+
+
+@router.get("/python-file-content")
+def read_python_file_content(request: Request, path: str):
+    return read_file_content(request, path, "python_scripts")
+
+
+@router.put("/python-file-content")
+def save_python_file_content(request: Request, payload: PythonFileContent):
+    return save_file_content(request, payload, "python_scripts")
+
+
+@router.get("/python-handler-file-content")
+def read_python_handler_file_content(request: Request, path: str):
+    return read_file_content(request, path, "python_handlers")
+
+
+@router.put("/python-handler-file-content")
+def save_python_handler_file_content(request: Request, payload: PythonFileContent):
+    return save_file_content(request, payload, "python_handlers")

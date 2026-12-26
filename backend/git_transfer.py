@@ -176,7 +176,7 @@ def push_files(
     raise GitTransferError("Ветка всё время меняется, повторите отправку")
 
 
-OBJECT_PATTERN = re.compile(r"(connections|flows|process_chains)/\d+\.json|python_scripts/.+")
+OBJECT_PATTERN = re.compile(r"(connections|flows|process_chains)/\d+\.json|python_(scripts|handlers)/.+")
 
 
 def _fetch(branch: str) -> str:

@@ -26,8 +26,6 @@ export default function PythonSourceFields({
   formData,
   handleChange,
   pythonFiles,
-  pythonUploadPath,
-  setPythonUploadPath,
   setPythonUploadFile,
   handleUploadPythonFile,
   handleDownloadPythonFile,
@@ -144,26 +142,12 @@ export default function PythonSourceFields({
 
       <div>
         <div style={{ marginBottom: '20px', marginTop: '-81px' }}>
-          <label style={{ display: 'block', marginBottom: '8px' }}>Name for new Python script:</label>
+          <label style={{ display: 'block', marginBottom: '8px' }}>Upload Python script:</label>
           <div style={{ display: 'flex' }}>
-            <input
-              type="text"
-              value={pythonUploadPath || ''}
-              onChange={(e) => setPythonUploadPath(e.target.value)}
-              placeholder="api_sources/weather/test_source.py"
-              style={{ ...inputStyle, marginBottom: '8px', marginRight: '18px', }}
-            />
-
             <input
               type="file"
               accept=".py"
-              onChange={(e) => {
-                const file = e.target.files?.[0] || null;
-                setPythonUploadFile(file);
-                if (file && !pythonUploadPath) {
-                  setPythonUploadPath(file.name);
-                }
-              }}
+              onChange={(e) => setPythonUploadFile(e.target.files?.[0] || null)}
               style={{ width: '100%', marginBottom: '8px', color: 'var(--text)' }}
             />
 

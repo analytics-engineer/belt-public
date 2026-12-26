@@ -38,7 +38,6 @@ const NodeSettings = ({ activeTab, connections }) => {
   const [formData, setFormData] = useState(node ? node.data : {});
   const [pythonFiles, setPythonFiles] = useState([]);
   const [pythonUploadFile, setPythonUploadFile] = useState(null);
-  const [pythonUploadPath, setPythonUploadPath] = useState('');
   const [loadingTargetColumns, setLoadingTargetColumns] = useState(false);
   const [loadingColumns, setLoadingColumns] = useState(false);
   const sqlPreviewState = nodeSettingsSqlPreview[activeTab.id] || {
@@ -339,11 +338,6 @@ const NodeSettings = ({ activeTab, connections }) => {
       return;
     }
 
-    if (!pythonUploadPath) {
-      alert("Input save path, например api_sources/test_source.py");
-      return;
-    }
-
     const apiUrl = ["3000", "5173"].includes(window.location.port)
       ? `http://${window.location.hostname}:8000`
       : "/api";
@@ -351,7 +345,7 @@ const NodeSettings = ({ activeTab, connections }) => {
     const upload = async (overwrite) => {
       const fd = new FormData();
       fd.append("file", pythonUploadFile);
-      fd.append("relative_path", pythonUploadPath);
+      fd.append("relative_path", pythonUploadFile.name);
       fd.append("overwrite", overwrite ? "true" : "false");
 
       return fetch(`${apiUrl}/workspace/upload-python`, {
@@ -862,8 +856,6 @@ const NodeSettings = ({ activeTab, connections }) => {
               formData={formData}
               handleChange={handleChange}
               pythonFiles={pythonFiles}
-              pythonUploadPath={pythonUploadPath}
-              setPythonUploadPath={setPythonUploadPath}
               setPythonUploadFile={setPythonUploadFile}
               handleUploadPythonFile={handleUploadPythonFile}
               handleDownloadPythonFile={handleDownloadPythonFile}

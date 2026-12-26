@@ -24,7 +24,9 @@ router = APIRouter(
 
 MAX_IMPORT_PACKAGE_SIZE = 10 * 1024 * 1024
 MAX_PY_FILE_SIZE = 2 * 1024 * 1024
-PYTHON_FILES_PREFIX = "python_scripts/"
+PYTHON_SCRIPTS_PREFIX = "python_scripts/"
+PYTHON_HANDLERS_PREFIX = "python_handlers/"
+PYTHON_FILES_PREFIXES = (PYTHON_SCRIPTS_PREFIX, PYTHON_HANDLERS_PREFIX)
 ENVIRONMENT_FEATURES = {
     "DEV": {
         "BELT_TRANSFER_IMPORT_ENABLED",
@@ -108,11 +110,22 @@ def load_objects(cur, query: str, selected_ids: list[int], object_name: str):
     return rows
 
 
-def get_python_scripts_dir(request: Request) -> Path:
+def resolve_python_file(request: Request, path: str) -> Path:
+    """Путь на диске для файла вида python_scripts/... или python_handlers/..."""
+    path = validate_python_file_path(path)
+    folder, relative_path = path.split("/", 1)
     project_root = Path(request.app.state.PROJECT_ROOT).resolve()
-    scripts_dir = (project_root / "user_workspace" / "python_scripts").resolve()
-    scripts_dir.mkdir(parents=True, exist_ok=True)
-    return scripts_dir
+    base_dir = (project_root / "user_workspace" / folder).resolve()
+    base_dir.mkdir(parents=True, exist_ok=True)
+    file_path = (base_dir / relative_path).resolve()
+
+    if not file_path.is_relative_to(base_dir):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Путь Python-файла выходит за пределы workspace: {path}",
+        )
+
+    return file_path
 
 
 def collect_script_paths(objects) -> set[str]:
@@ -120,9 +133,13 @@ def collect_script_paths(objects) -> set[str]:
 
     def visit(value):
         if isinstance(value, dict):
-            script_path = value.get("script_path")
-            if isinstance(script_path, str) and script_path.strip():
-                paths.add(script_path.strip().replace("\\", "/"))
+            for key, prefix in (
+                ("script_path", PYTHON_SCRIPTS_PREFIX),
+                ("completion_handler_path", PYTHON_HANDLERS_PREFIX),
+            ):
+                path = value.get(key)
+                if isinstance(path, str) and path.strip():
+                    paths.add(prefix + path.strip().replace("\\", "/"))
             for child in value.values():
                 visit(child)
         elif isinstance(value, list):
@@ -150,23 +167,29 @@ def validate_script_path(raw_path: str) -> str:
     return path.as_posix()
 
 
+def validate_python_file_path(raw_path: str) -> str:
+    path = validate_script_path(raw_path)
+
+    if not path.startswith(PYTHON_FILES_PREFIXES):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Недопустимый путь файла: {raw_path}",
+        )
+
+    return path
+
+
 def collect_python_files(
     request: Request,
     flows,
     chains,
     selected_paths: list[str] | None = None,
 ) -> dict[str, bytes]:
-    scripts_dir = get_python_scripts_dir(request)
     files = {}
 
     for raw_path in selected_paths or []:
-        relative_path = validate_script_path(raw_path)
-        file_path = (scripts_dir / relative_path).resolve()
-
-        try:
-            file_path.relative_to(scripts_dir)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Путь Python-файла выходит за пределы workspace")
+        relative_path = validate_python_file_path(raw_path)
+        file_path = resolve_python_file(request, relative_path)
 
         if not file_path.is_file():
             raise HTTPException(
@@ -210,10 +233,7 @@ def build_zip(connections, flows, chains, python_files, package_uuid, environmen
                 json.dumps(chains, ensure_ascii=False, indent=2),
             )
         for relative_path, content in python_files.items():
-            archive.writestr(
-                f"{PYTHON_FILES_PREFIX}{relative_path}",
-                content,
-            )
+            archive.writestr(relative_path, content)
         archive.writestr(
             "package.json",
             json.dumps({
@@ -252,12 +272,10 @@ def read_python_files(archive) -> dict[str, bytes]:
     files = {}
 
     for member in archive.infolist():
-        if not member.filename.startswith(PYTHON_FILES_PREFIX):
+        if not member.filename.startswith(PYTHON_FILES_PREFIXES):
             continue
 
-        relative_path = validate_script_path(
-            member.filename[len(PYTHON_FILES_PREFIX):]
-        )
+        relative_path = validate_python_file_path(member.filename)
 
         if relative_path in files:
             raise HTTPException(
@@ -277,19 +295,8 @@ def read_python_files(archive) -> dict[str, bytes]:
 
 
 def write_python_files(request: Request, files: dict[str, bytes]) -> None:
-    scripts_dir = get_python_scripts_dir(request)
-
     for relative_path, content in files.items():
-        target_path = (scripts_dir / relative_path).resolve()
-
-        try:
-            target_path.relative_to(scripts_dir)
-        except ValueError:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Путь Python-файла выходит за пределы workspace: {relative_path}",
-            )
-
+        target_path = resolve_python_file(request, relative_path)
         target_path.parent.mkdir(parents=True, exist_ok=True)
         target_path.write_bytes(content)
 
@@ -584,6 +591,7 @@ def get_latest_import_package():
                 result["connections_count"] = len(connections)
                 result["flows_count"] = len(flows)
                 result["chains_count"] = len(chains)
+                result["python_files"] = sorted(python_files)
 
             return result
 
@@ -1002,6 +1010,7 @@ def validate_package(package_id: int):
                 "connections_count": len(connections),
                 "flows_count": len(flows),
                 "chains_count": len(chains),
+                "python_files": sorted(python_files),
                 "python_files_count": len(python_files),
             }
 
@@ -1124,8 +1133,7 @@ def package_repo_files(file_data: bytes) -> dict[str, bytes]:
                     json.dumps(item, ensure_ascii=False, indent=2) + "\n"
                 ).encode("utf-8")
 
-        for relative_path, content in read_python_files(archive).items():
-            files[f"{PYTHON_FILES_PREFIX}{relative_path}"] = content
+        files.update(read_python_files(archive))
 
     return files
 

@@ -9,10 +9,10 @@ from backend.auth import get_or_create_app_user_id, require_access_level, requir
 from backend.git_transfer import GitTransferError, list_commits, read_commit_files
 from backend.routers.transfer_packages import (
     MAX_PY_FILE_SIZE,
-    PYTHON_FILES_PREFIX,
+    PYTHON_FILES_PREFIXES,
     apply_objects,
     git_apply_enabled,
-    validate_script_path,
+    validate_python_file_path,
     write_python_files,
 )
 from myetl.parser.meta_db import get_meta_conn
@@ -68,10 +68,10 @@ def parse_commit(files: dict[str, bytes]):
     python_files = {}
 
     for path, content in files.items():
-        if path.startswith(PYTHON_FILES_PREFIX):
+        if path.startswith(PYTHON_FILES_PREFIXES):
             if len(content) > MAX_PY_FILE_SIZE:
                 raise ValueError(f"Файл слишком большой: {path}")
-            python_files[validate_script_path(path[len(PYTHON_FILES_PREFIX):])] = content
+            python_files[validate_python_file_path(path)] = content
             continue
 
         folder, filename = path.split("/")

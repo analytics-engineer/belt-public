@@ -6,7 +6,12 @@ import { keymap } from '@codemirror/view';
 import { editorTheme, sqlHighlightStyle } from './SqlEditor';
 import { TopbarIcon } from '../../TopbarButton';
 
-export default function PythonScriptEditor({ scriptPath, apiUrl, height = '500px' }) {
+export default function PythonScriptEditor({
+  scriptPath,
+  apiUrl,
+  height = '500px',
+  endpoint = 'python-file-content'
+}) {
   const [content, setContent] = useState('');
   const [savedContent, setSavedContent] = useState('');
   const [loading, setLoading] = useState(false);
@@ -24,7 +29,7 @@ export default function PythonScriptEditor({ scriptPath, apiUrl, height = '500px
 
     try {
       const response = await fetch(
-        `${apiUrl}/workspace/python-file-content?path=${encodeURIComponent(scriptPath)}`
+        `${apiUrl}/workspace/${endpoint}?path=${encodeURIComponent(scriptPath)}`
       );
       const data = await response.json().catch(() => ({}));
 
@@ -41,7 +46,7 @@ export default function PythonScriptEditor({ scriptPath, apiUrl, height = '500px
     } finally {
       setLoading(false);
     }
-  }, [apiUrl, scriptPath]);
+  }, [apiUrl, endpoint, scriptPath]);
 
   useEffect(() => {
     loadFile();
@@ -54,7 +59,7 @@ export default function PythonScriptEditor({ scriptPath, apiUrl, height = '500px
     setError('');
 
     try {
-      const response = await fetch(`${apiUrl}/workspace/python-file-content`, {
+      const response = await fetch(`${apiUrl}/workspace/${endpoint}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ path: scriptPath, content })
@@ -71,7 +76,7 @@ export default function PythonScriptEditor({ scriptPath, apiUrl, height = '500px
     } finally {
       setSaving(false);
     }
-  }, [apiUrl, scriptPath, content, saving]);
+  }, [apiUrl, endpoint, scriptPath, content, saving]);
 
   const handleReload = () => {
     if (isDirty && !window.confirm('Discard unsaved changes?')) return;

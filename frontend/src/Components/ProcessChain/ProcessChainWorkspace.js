@@ -5,6 +5,7 @@ import ProcessChainToolbar from './ProcessChainToolbar';
 import useStore from '../../store';
 import { t } from '../../i18n';
 import { TopbarIcon } from '../../TopbarButton';
+import PythonScriptEditor from '../../nodeSettings/fields/PythonScriptEditor';
 
 export default function ProcessChainWorkspace({
   activeTab,
@@ -43,6 +44,16 @@ export default function ProcessChainWorkspace({
   const [handlerFiles, setHandlerFiles] = useState([]);
   const [handlerUploadFile, setHandlerUploadFile] = useState(null);
   const [notificationsModalOpen, setNotificationsModalOpen] = useState(false);
+  // Editor mounts on first open and then stays mounted, so hiding it keeps unsaved edits.
+  const [codeOpened, setCodeOpened] = useState(false);
+  const [codeVisible, setCodeVisible] = useState(false);
+  const [editorVersion, setEditorVersion] = useState(0);
+  const handlerPath = activeTab.data?.completion_handler_path || '';
+
+  const toggleCode = () => {
+    setCodeOpened(true);
+    setCodeVisible((prev) => !prev);
+  };
 
   useEffect(() => {
     let active = true;
@@ -70,7 +81,6 @@ export default function ProcessChainWorkspace({
   };
 
   const downloadCompletionHandler = async () => {
-    const handlerPath = activeTab.data?.completion_handler_path;
     if (!handlerPath) return;
 
     try {
@@ -95,7 +105,6 @@ export default function ProcessChainWorkspace({
   };
 
   const deleteCompletionHandler = async () => {
-    const handlerPath = activeTab.data?.completion_handler_path;
     if (!handlerPath) return;
 
     const confirmed = window.confirm(
@@ -161,6 +170,7 @@ export default function ProcessChainWorkspace({
       setHandlerFiles(await filesResponse.json());
       setCompletionHandlerPath(result.path);
       setHandlerUploadFile(null);
+      setEditorVersion((version) => version + 1);
       alert('Completion handler uploaded');
     } catch (error) {
       alert(`Handler upload error: ${error.message}`);
@@ -271,7 +281,7 @@ export default function ProcessChainWorkspace({
 
       </div>
 
-      {notificationsModalOpen && !isChainMonitoring && (
+      {(notificationsModalOpen || codeOpened) && (
         <div
           role="presentation"
           onClick={() => setNotificationsModalOpen(false)}
@@ -279,7 +289,7 @@ export default function ProcessChainWorkspace({
             position: 'fixed',
             inset: 0,
             zIndex: 1000,
-            display: 'flex',
+            display: notificationsModalOpen && !isChainMonitoring ? 'flex' : 'none',
             alignItems: 'center',
             justifyContent: 'center',
             padding: '16px',
@@ -292,7 +302,10 @@ export default function ProcessChainWorkspace({
             aria-labelledby="notifications-modal-title"
             onClick={(event) => event.stopPropagation()}
             style={{
-              width: 'min(520px, 100%)',
+              width: codeVisible && handlerPath ? 'min(1100px, 100%)' : 'min(620px, 100%)',
+              maxHeight: '100%',
+              overflowY: 'auto',
+              boxSizing: 'border-box',
               padding: '20px',
               border: '1px solid var(--border)',
               borderRadius: '6px',
@@ -321,7 +334,7 @@ export default function ProcessChainWorkspace({
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
               <select
                 id="completion-handler"
-                value={activeTab.data?.completion_handler_path || ''}
+                value={handlerPath}
                 onChange={(event) => setCompletionHandlerPath(event.target.value)}
                 style={{
                   flex: 1,
@@ -341,7 +354,7 @@ export default function ProcessChainWorkspace({
                 type="button"
                 className="belt-action"
                 onClick={downloadCompletionHandler}
-                disabled={!activeTab.data?.completion_handler_path}
+                disabled={!handlerPath}
               >
                 <TopbarIcon icon="download" size={16} />
                 Download
@@ -350,10 +363,18 @@ export default function ProcessChainWorkspace({
                 type="button"
                 className="belt-action belt-action-danger"
                 onClick={deleteCompletionHandler}
-                disabled={!activeTab.data?.completion_handler_path}
+                disabled={!handlerPath}
               >
                 <TopbarIcon icon="trash" size={16} />
                 Delete
+              </button>
+              <button
+                type="button"
+                className="belt-action"
+                onClick={toggleCode}
+                disabled={!handlerPath}
+              >
+                {codeVisible ? 'Hide code' : 'Code'}
               </button>
             </div>
 
@@ -373,6 +394,18 @@ export default function ProcessChainWorkspace({
                 Upload
               </button>
             </div>
+
+            {codeOpened && (
+              <div style={{ display: codeVisible ? 'block' : 'none' }}>
+                <PythonScriptEditor
+                  key={editorVersion}
+                  scriptPath={handlerPath}
+                  apiUrl={apiUrl}
+                  endpoint="python-handler-file-content"
+                  height="50vh"
+                />
+              </div>
+            )}
           </section>
         </div>
       )}

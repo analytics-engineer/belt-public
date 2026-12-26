@@ -167,14 +167,26 @@ export default function TransferPackagesTab({
 
     if (type === 'python_files') {
       try {
-        const response = await fetch(`${API_URL}/workspace/python-files`);
-        const data = await response.json();
+        const loadFiles = async (endpoint, folder) => {
+          const response = await fetch(`${API_URL}/workspace/${endpoint}`);
+          const data = await response.json();
 
-        if (!response.ok) {
-          throw new Error(data.detail || `HTTP ${response.status}`);
-        }
+          if (!response.ok) {
+            throw new Error(data.detail || `HTTP ${response.status}`);
+          }
 
-        setPythonFiles(data);
+          return data.map((file) => {
+            const path = `${folder}/${file.path}`;
+            return { name: path, path };
+          });
+        };
+
+        const [scripts, handlers] = await Promise.all([
+          loadFiles('python-files', 'python_scripts'),
+          loadFiles('python-handler-files', 'python_handlers')
+        ]);
+
+        setPythonFiles([...scripts, ...handlers]);
       } catch (error) {
         setPackagesError(
           `Ошибка получения Python-файлов: ${error.message}`
@@ -773,8 +785,16 @@ export default function TransferPackagesTab({
                     <div style={{ marginTop: '20px' }}>
                       Connections: {uploadedPackage.connections_count};
                       Flows: {uploadedPackage.flows_count};
-                      Process chains: {uploadedPackage.chains_count}
+                      Process chains: {uploadedPackage.chains_count};
+                      {' '}
+                      {t(locale, 'common.deployScripts')}: {uploadedPackage.python_files?.length ?? 0}
                     </div>
+
+                    {uploadedPackage.python_files?.map((file) => (
+                      <div key={file} style={{ marginTop: '4px', fontSize: '12px' }}>
+                        {file}
+                      </div>
+                    ))}
 
                     <div style={{ marginTop: '20px' }}>
                       <button
