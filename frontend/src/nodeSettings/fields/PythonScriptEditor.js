@@ -5,6 +5,9 @@ import { syntaxHighlighting } from '@codemirror/language';
 import { keymap } from '@codemirror/view';
 import { editorTheme, sqlHighlightStyle } from './SqlEditor';
 import { TopbarIcon } from '../../TopbarButton';
+import useStore from '../../store';
+import { t } from '../../i18n';
+import { confirmDialog } from '../../Components/Feedback';
 
 export default function PythonScriptEditor({
   scriptPath,
@@ -12,6 +15,7 @@ export default function PythonScriptEditor({
   height = '500px',
   endpoint = 'python-file-content'
 }) {
+  const locale = useStore((state) => state.locale);
   const [content, setContent] = useState('');
   const [savedContent, setSavedContent] = useState('');
   const [loading, setLoading] = useState(false);
@@ -78,8 +82,16 @@ export default function PythonScriptEditor({
     }
   }, [apiUrl, endpoint, scriptPath, content, saving]);
 
-  const handleReload = () => {
-    if (isDirty && !window.confirm('Discard unsaved changes?')) return;
+  const handleReload = async () => {
+    if (isDirty) {
+      const confirmed = await confirmDialog({
+        title: t(locale, 'common.discardTitle'),
+        message: `${scriptPath}\n\n${t(locale, 'common.discardHint')}`,
+        confirmText: t(locale, 'common.discard'),
+        danger: true
+      });
+      if (!confirmed) return;
+    }
     loadFile();
   };
 

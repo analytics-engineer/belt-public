@@ -4,6 +4,7 @@ import ProcessChainCanvas from './ProcessChainCanvas';
 import ProcessChainToolbar from './ProcessChainToolbar';
 import useStore from '../../store';
 import { t } from '../../i18n';
+import { confirmDialog, notify } from '../Feedback';
 import { TopbarIcon } from '../../TopbarButton';
 import PythonScriptEditor from '../../nodeSettings/fields/PythonScriptEditor';
 
@@ -100,16 +101,19 @@ export default function ProcessChainWorkspace({
       link.remove();
       URL.revokeObjectURL(blobUrl);
     } catch (error) {
-      alert(`Handler download error: ${error.message}`);
+      notify.error(t(locale, 'common.handlerDownloadFailed'), error);
     }
   };
 
   const deleteCompletionHandler = async () => {
     if (!handlerPath) return;
 
-    const confirmed = window.confirm(
-      `Delete "${handlerPath}"? Chains using this file will no longer run it.`
-    );
+    const confirmed = await confirmDialog({
+      title: t(locale, 'common.handlerDeleteTitle'),
+      message: `${handlerPath}\n\n${t(locale, 'common.handlerDeleteHint')}`,
+      confirmText: t(locale, 'common.delete'),
+      danger: true
+    });
     if (!confirmed) return;
 
     try {
@@ -127,15 +131,15 @@ export default function ProcessChainWorkspace({
       if (!filesResponse.ok) throw new Error(`HTTP ${filesResponse.status}`);
       setHandlerFiles(await filesResponse.json());
       setCompletionHandlerPath('');
-      alert('Completion handler deleted');
+      notify.success(t(locale, 'common.handlerDeleted'));
     } catch (error) {
-      alert(`Handler deletion error: ${error.message}`);
+      notify.error(t(locale, 'common.handlerDeleteFailed'), error);
     }
   };
 
   const uploadCompletionHandler = async () => {
     if (!handlerUploadFile) {
-      alert('Select a Python handler file');
+      notify.warning(t(locale, 'common.handlerSelectFile'));
       return;
     }
 
@@ -156,7 +160,12 @@ export default function ProcessChainWorkspace({
       let result = await response.json();
 
       if (response.status === 409) {
-        if (!window.confirm('Handler file already exists. Overwrite?')) return;
+        const overwrite = await confirmDialog({
+          title: t(locale, 'common.handlerOverwriteTitle'),
+          message: `${handlerUploadFile.name}\n\n${t(locale, 'common.handlerOverwriteHint')}`,
+          confirmText: t(locale, 'common.overwrite')
+        });
+        if (!overwrite) return;
         response = await upload(true);
         result = await response.json();
       }
@@ -171,9 +180,9 @@ export default function ProcessChainWorkspace({
       setCompletionHandlerPath(result.path);
       setHandlerUploadFile(null);
       setEditorVersion((version) => version + 1);
-      alert('Completion handler uploaded');
+      notify.success(t(locale, 'common.handlerUploaded'));
     } catch (error) {
-      alert(`Handler upload error: ${error.message}`);
+      notify.error(t(locale, 'common.handlerUploadFailed'), error);
     }
   };
 
@@ -292,8 +301,7 @@ export default function ProcessChainWorkspace({
             display: notificationsModalOpen && !isChainMonitoring ? 'flex' : 'none',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '16px',
-            background: 'rgba(0, 0, 0, 0.55)'
+            padding: '16px'
           }}
         >
           <section

@@ -4,6 +4,7 @@ import UniversalTable from '../../UniversalTable';
 import useStore from '../../store';
 import useTableView from '../../useTableView';
 import { t } from '../../i18n';
+import { confirmDialog, notify } from '../Feedback';
 
 const PAGE_LIMIT = 100;
 
@@ -230,7 +231,7 @@ function MonitoringLevel({ API_URL, activeTab, openLevel, onBack }) {
     const flowRunId = row.flow_run_id || row.id;
 
     if (!flowRunId) {
-      return alert('Не найден flow_run_id');
+      return notify.warning(`${t(locale, 'common.idNotFound')} flow_run_id`);
     }
 
     const tabId = `flow-run-${flowRunId}-batches`;
@@ -250,7 +251,7 @@ function MonitoringLevel({ API_URL, activeTab, openLevel, onBack }) {
     const chainId = row.id || row.chain_id;
 
     if (!chainId) {
-      return alert('Не найден chain_id');
+      return notify.warning(`${t(locale, 'common.idNotFound')} chain_id`);
     }
 
     const tabId = `journal-chain-${chainId}-runs`;
@@ -272,7 +273,7 @@ function MonitoringLevel({ API_URL, activeTab, openLevel, onBack }) {
     const chainId = row.id || row.chain_id;
 
     if (!chainId) {
-      return alert('Не найден chain_id');
+      return notify.warning(`${t(locale, 'common.idNotFound')} chain_id`);
     }
 
     const tabId = `journal-chain-${chainId}-matrix`;
@@ -291,7 +292,7 @@ function MonitoringLevel({ API_URL, activeTab, openLevel, onBack }) {
     const chainRunId = row.chain_run_id;
 
     if (!chainRunId) {
-      return alert('Не найден chain_run_id');
+      return notify.warning(`${t(locale, 'common.idNotFound')} chain_run_id`);
     }
 
     const hasRunning =
@@ -299,12 +300,14 @@ function MonitoringLevel({ API_URL, activeTab, openLevel, onBack }) {
       Object.keys(row).some((key) => key.startsWith('flow_') && row[key] === 'running');
 
     if (!hasRunning) {
-      return alert(`Нельзя изменить статус этого запуска.\n\nВ строке нет chain или flow со статусом running.\n`);
+      return notify.warning(t(locale, 'common.statusOnlyRunning'));
     }
 
-    const ok = window.confirm(
-      `Set running chain/flows in chain_run_id=${chainRunId} to ${newStatus}?`
-    );
+    const ok = await confirmDialog({
+      title: t(locale, 'common.statusTitle'),
+      message: `chain_run_id: ${chainRunId}\n\n${t(locale, 'common.statusHint')} ${newStatus}`,
+      confirmText: t(locale, 'common.statusConfirm')
+    });
 
     if (!ok) return;
 
@@ -314,9 +317,10 @@ function MonitoringLevel({ API_URL, activeTab, openLevel, onBack }) {
         error_text: `Manually set to ${newStatus}`
       });
 
+      notify.success(t(locale, 'common.statusChanged'));
       await loadRows({ force: true });
     } catch (e) {
-      alert(e.response?.data?.detail || e.message);
+      notify.error(t(locale, 'common.statusFailed'), e);
     }
   };
 
@@ -327,25 +331,28 @@ function MonitoringLevel({ API_URL, activeTab, openLevel, onBack }) {
     const objectId = chainId || row.flow_id;
 
     if (!objectId) {
-      return alert(t(locale, 'common.stopIdNotFound'));
+      return notify.warning(t(locale, 'common.stopIdNotFound'));
     }
 
     if (row.status !== 'running') {
-      return alert(t(locale, 'common.stopOnlyRunning'));
+      return notify.warning(t(locale, 'common.stopOnlyRunning'));
     }
 
-    const ok = window.confirm(
-      `${t(locale, 'common.stopConfirm')} ${objectType} ${objectId}?\n\n${t(locale, 'common.stopConfirmHint')}`
-    );
+    const ok = await confirmDialog({
+      title: t(locale, 'common.stopTitle'),
+      message: `${objectType} ${objectId}\n\n${t(locale, 'common.stopConfirmHint')}`,
+      confirmText: t(locale, 'common.stopConfirm'),
+      danger: true
+    });
 
     if (!ok) return;
 
     try {
       await axios.post(`${API_URL}/stop`, { object_type: objectType, object_id: objectId });
-      alert(t(locale, 'common.stopRequested'));
+      notify.success(t(locale, 'common.stopRequested'));
       await loadRows({ force: true });
     } catch (e) {
-      alert(e.response?.data?.detail || e.message);
+      notify.error(t(locale, 'common.stopFailed'), e);
     }
   };
 
@@ -354,7 +361,7 @@ function MonitoringLevel({ API_URL, activeTab, openLevel, onBack }) {
     const chainId = row.chain_id || activeTab?.chainId;
 
     if (!chainRunId) {
-      return alert('Не найден chain_run_id');
+      return notify.warning(`${t(locale, 'common.idNotFound')} chain_run_id`);
     }
 
     const tabId = `journal-chain-run-${chainRunId}-flows`;
@@ -380,7 +387,7 @@ function MonitoringLevel({ API_URL, activeTab, openLevel, onBack }) {
     const flowRunId = row.flow_run_id || row.id;
 
     if (!chainRunId || !flowId || !flowRunId) {
-      return alert('Не найден chain_run_id, flow_id или flow_run_id');
+      return notify.warning(`${t(locale, 'common.idNotFound')} chain_run_id / flow_id / flow_run_id`);
     }
 
     const tabId = `journal-chain-run-${chainRunId}-flow-run-${flowRunId}-batches`;

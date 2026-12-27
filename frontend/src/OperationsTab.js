@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import UniversalTable from './UniversalTable';
 import useStore from './store';
 import { t } from './i18n';
+import { confirmDialog, notify } from './Components/Feedback';
 import { TopbarIcon } from './TopbarButton';
 
 const PAGE_LIMIT = 100;
@@ -190,13 +191,17 @@ export default function OperationsTab({ API_URL }) {
 
     const isSingleRequest = Boolean(selectedRequest);
 
-    const message = isSingleRequest
-      ? `Delete selected request?
-
-Request ID: ${selectedRequest.request_id}`
-      : `Delete all data for this object?`;
-
-    if (!window.confirm(message)) return;
+    const confirmed = await confirmDialog({
+      title: t(locale, isSingleRequest ? 'common.deleteRequest' : 'common.deleteAllData'),
+      message: [
+        operationsData.target,
+        isSingleRequest && `Request ID: ${selectedRequest.request_id}`,
+        `\n${t(locale, 'common.objectDeleteHint')}`
+      ].filter(Boolean).join('\n'),
+      confirmText: t(locale, 'common.delete'),
+      danger: true
+    });
+    if (!confirmed) return;
 
     try {
       setErrorText('');
@@ -235,6 +240,7 @@ Request ID: ${selectedRequest.request_id}`
         throw new Error(detail || `Ошибка удаления: ${res.status}`);
       }
 
+      notify.success(t(locale, isSingleRequest ? 'common.requestDeleted' : 'common.allDataDeleted'));
       clearOperationsSelectedRequest();
       clearOperationsDetailsRequest();
 

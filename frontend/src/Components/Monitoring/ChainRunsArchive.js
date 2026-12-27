@@ -1,5 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import axios from 'axios';
+import useStore from '../../store';
+import { t } from '../../i18n';
+import { notify } from '../Feedback';
 
 const pad = (value) => String(value).padStart(2, '0');
 
@@ -43,6 +46,7 @@ export default function ChainRunsArchive({
   setChainMonitorState,
   apiUrl
 }) {
+  const locale = useStore((state) => state.locale);
   const lastRefreshRequestIdRef = useRef(null);
   const selectedRunRef = useRef(null);
   const firstYear = 2026;
@@ -130,7 +134,7 @@ export default function ChainRunsArchive({
       });
     } catch (err) {
       setChainMonitorState(activeTabId, { loadingDay: null });
-      alert('Load runs error: ' + (err.response?.data?.detail || err.message));
+      notify.error(t(locale, 'common.chainRunsLoadFailed'), err);
     }
   };
 
@@ -149,7 +153,7 @@ export default function ChainRunsArchive({
         selectedRunDetails: res.data
       });
     } catch (err) {
-      alert('Load run details error: ' + (err.response?.data?.detail || err.message));
+      notify.error(t(locale, 'common.chainRunDetailsLoadFailed'), err);
     }
   };
 

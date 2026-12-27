@@ -1,5 +1,7 @@
 import axios from 'axios';
 import { create } from 'zustand';
+import { t } from './i18n';
+import { notify } from './Components/Feedback';
 
 // Состояние вкладки мониторинга и всех уровней, открытых внутри неё.
 const withoutMonitoringState = (tablesByTab, tabId) => Object.fromEntries(
@@ -137,7 +139,7 @@ const useStore = create((set, get) => ({
   openFlowObjectFromNode: async ({ apiUrl, node }) => {
     const flowId = node?.data?.flow_id;
 
-    if (!flowId) return alert('Flow is not selected in this node');
+    if (!flowId) return notify.warning(t(get().locale, 'common.nodeFlowNotSelected'));
 
     try {
       const res = await fetch(`${apiUrl}/flows/${flowId}`);
@@ -158,7 +160,7 @@ const useStore = create((set, get) => ({
         data: flow.data
       });
     } catch (e) {
-      alert('Error open flow');
+      notify.error(t(get().locale, 'common.flowOpenFailed'), e);
     }
   },
 
@@ -168,8 +170,8 @@ const useStore = create((set, get) => ({
       ? activeTab.id.replace('chain-', '')
       : null;
 
-    if (!chainRunId) return alert('First, select chain run in graphical monitoring');
-    if (!flowId) return alert('The node has no flow_id selected');
+    if (!chainRunId) return notify.warning(t(get().locale, 'common.chainRunNotSelected'));
+    if (!flowId) return notify.warning(t(get().locale, 'common.nodeFlowNotSelected'));
 
     get().openMonitoringTab({
       id: 'monitor-flow-runs',

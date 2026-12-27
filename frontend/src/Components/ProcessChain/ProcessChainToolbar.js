@@ -1,6 +1,7 @@
 import React from 'react';
 import useStore from '../../store';
 import { t } from '../../i18n';
+import { notify } from '../Feedback';
 import { loadLatestChainRun } from '../Monitoring/ChainRunsArchive';
 import { TopbarIcon } from '../../TopbarButton';
 
@@ -39,12 +40,12 @@ export default function ProcessChainToolbar({
                 selectedRunDetails: latest.details
             });
         } catch (err) {
-            alert('Load latest run error: ' + (err.response?.data?.detail || err.message));
+            notify.error(t(locale, 'common.chainRunsLoadFailed'), err);
         }
     };
 
     return (
-        <div style={{
+        <div className="belt-canvas-toolbar" style={{
             position: 'absolute',
             top: 15,
             left: 15,
@@ -95,7 +96,7 @@ export default function ProcessChainToolbar({
                         {t(locale, 'common.apply')}
                     </button>
 
-                    <button onClick={saveFlow} className="belt-action belt-action-primary">
+                    <button onClick={saveFlow} className="belt-action">
                         <TopbarIcon icon="save" size={16} />
                         {t(locale, 'common.save')}
                     </button>

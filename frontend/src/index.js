@@ -3,13 +3,19 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import './themes.css';
 import App from './App';
+import { FeedbackHost } from './Components/Feedback';
 import reportWebVitals from './reportWebVitals';
 import { initializeAuth, installAuthInterceptors } from './auth';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 
 function renderApp() {
-  root.render(<App />);
+  root.render(
+    <>
+      <App />
+      <FeedbackHost />
+    </>
+  );
 }
 
 initializeAuth()

@@ -2,9 +2,12 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import LineageViewer from './LineageViewer';
 import useStore from './store';
+import { t } from './i18n';
+import { notify } from './Components/Feedback';
 import { TopbarIcon } from './TopbarButton';
 
 export default function LineageTab({ API_URL, connections = [] }) {
+  const locale = useStore((state) => state.locale);
   const lineageData = useStore((state) => state.lineageData);
   const setLineageData = useStore((state) => state.setLineageData);
 
@@ -23,7 +26,7 @@ export default function LineageTab({ API_URL, connections = [] }) {
     setLineageMode(mode);
 
     if (!connectionId || !objectName) {
-      alert('Укажи connection_id и object_name');
+      notify.warning(t(locale, 'common.lineageEmpty'));
       return;
     }
 

@@ -211,15 +211,14 @@ body[data-theme="grey"] {
   border-radius: 50%;
 }
 
-.belt-action-run {
-  background: var(--success);
-  border-color: var(--success);
-  color: #fff;
+.belt-action-run svg {
+  color: var(--success);
+  fill: currentColor;
 }
 
-.belt-action-run:hover:not(:disabled) {
-  background: var(--success);
-  filter: brightness(1.12);
+/* Панель над схемой: фон панели серый, поэтому подложка при наведении темнее обычной. */
+.belt-canvas-toolbar .belt-action:hover:not(:disabled) {
+  background: var(--border);
 }
 
 .belt-action-danger {

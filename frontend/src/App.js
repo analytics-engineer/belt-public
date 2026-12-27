@@ -14,6 +14,7 @@ import axios from 'axios';
 import useStore from './store';
 import Tabs from './Tabs';
 import { t } from './i18n';
+import { confirmDialog, notify } from './Components/Feedback';
 import StartScreen from './Components/StartScreen/StartScreen';
 import NodeSettings from './NodeSettings';
 import MonitoringTab from './Components/Monitoring/MonitoringTab';
@@ -239,6 +240,9 @@ export default function App() {
       flow_type: activeTab.flow_type
     };
 
+    // Сначала storage вкладки, потом мета база: иначе при возврате на вкладку появится старая схема.
+    updateTabFileData(activeTab.id, { nodes: cleanNodes, edges });
+
     try {
       if (isExistingObject) {
         await axios.put(`${API_URL}/${endpoint}/${objectId}`, {
@@ -264,10 +268,10 @@ export default function App() {
         });
       }
 
-      alert('Сохранено');
+      notify.success(t(locale, 'common.objectSaved'));
       fetchData();
     } catch (err) {
-      alert('Ошибка: ' + (err.response?.data?.detail || err.message));
+      notify.error(t(locale, 'common.objectSaveFailed'), err);
     }
   };
 
@@ -283,7 +287,7 @@ export default function App() {
   };
 
   const saveConnection = async () => {
-    if (!newConnName) return alert('Введите имя подключения');
+    if (!newConnName) return notify.warning(t(locale, 'common.connectionNameEmpty'));
     try {
       const config = JSON.parse(newConnConfig);
       const isEditing = activeTab?.connData?.id; // Проверяем, редактируем ли мы
@@ -301,11 +305,11 @@ export default function App() {
           config
         });
       }
-      alert('Saved');
+      notify.success(t(locale, 'common.objectSaved'));
       if (!isEditing) setNewConnName(''); // Очищаем только если новый
       fetchData();
     } catch (err) {
-      alert('Error: ' + (err.response?.data?.detail || 'Неверный формат JSON'));
+      notify.error(t(locale, err instanceof SyntaxError ? 'common.connectionJsonInvalid' : 'common.objectSaveFailed'), err);
     }
   };
 
@@ -313,15 +317,15 @@ export default function App() {
     try {
       const config = JSON.parse(newConnConfig);
 
-      const res = await axios.post(`${API_URL}/connections/test`, {
+      await axios.post(`${API_URL}/connections/test`, {
         connection_id: activeTab?.connData?.id || null,
         connection_type: connectionType,
         config
       });
 
-      alert(res.data?.message || 'Connection OK');
+      notify.success(t(locale, 'common.connectionTestOk'));
     } catch (err) {
-      alert(err.response?.data?.detail || 'Connection test failed');
+      notify.error(t(locale, err instanceof SyntaxError ? 'common.connectionJsonInvalid' : 'common.connectionTestFailed'), err);
     }
   };
 
@@ -621,8 +625,9 @@ export default function App() {
       fetchData();
       updateTabTitle(`flow-${id}`, newName);
       setActiveMenuId(null);
+      notify.success(t(locale, 'common.flowRenamed'));
     } catch (err) {
-      alert("Error renaming flow");
+      notify.error(t(locale, 'common.flowRenameFailed'), err);
     }
   };
 
@@ -638,8 +643,9 @@ export default function App() {
       });
       fetchData();
       setActiveMenuId(null);
+      notify.success(t(locale, 'common.connectionRenamed'));
     } catch (err) {
-      alert("Error renaming connection");
+      notify.error(t(locale, 'common.connectionRenameFailed'), err);
     }
   };
 
@@ -658,8 +664,9 @@ export default function App() {
       fetchData();
       updateTabTitle(`chain-${id}`, newName);
       setActiveMenuId(null);
+      notify.success(t(locale, 'common.chainRenamed'));
     } catch (err) {
-      alert("Error renaming process chain");
+      notify.error(t(locale, 'common.chainRenameFailed'), err);
     }
   };
 
@@ -699,21 +706,32 @@ export default function App() {
         });
       }
     } catch (err) {
-      alert('Ошибка открытия');
+      notify.error(t(locale, 'common.objectOpenFailed'), err);
     }
   };
 
   // 2. Универсальное удаление
-  const handleGeneralDelete = async (id, type) => {
-    const titles = { flows: 'модель', connections: 'соединение', 'process-chains': 'цепочку' };
-    if (!window.confirm(`Удалить ${titles[type]}?`)) return;
+  const handleGeneralDelete = async (id, type, name) => {
+    const titles = {
+      flows: 'common.flowDeleteTitle',
+      connections: 'common.connectionDeleteTitle',
+      'process-chains': 'common.chainDeleteTitle'
+    };
+    const confirmed = await confirmDialog({
+      title: t(locale, titles[type]),
+      message: `${name}\n\n${t(locale, 'common.objectDeleteHint')}`,
+      confirmText: t(locale, 'common.delete'),
+      danger: true
+    });
+    if (!confirmed) return;
 
     try {
       await axios.delete(`${API_URL}/${type}/${id}`);
       fetchData(); // Обновляем списки в сайдбаре
       setActiveMenuId(null);
+      notify.success(t(locale, 'common.objectDeleted'));
     } catch (err) {
-      alert(`Ошибка при удалении: ${err.message}`);
+      notify.error(t(locale, 'common.objectDeleteFailed'), err);
     }
   };
 
@@ -875,7 +893,7 @@ export default function App() {
               <div
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleGeneralDelete(node.id, node.entityType);
+                  handleGeneralDelete(node.id, node.entityType, node.fullName);
                 }}
                 style={{ padding: '8px 12px', cursor: 'pointer', fontSize: '12px', color: 'var(--danger-text)' }}
               >
@@ -892,6 +910,7 @@ export default function App() {
     if (activeTab?.type === 'flow') {
       // Записываем текущее состояние холста в память вкладки
       updateTabFileData(activeTab.id, { nodes, edges });
+      notify.success(t(locale, 'common.nodeApplied'));
     }
   };
 
@@ -900,11 +919,8 @@ export default function App() {
     const isChain = activeTab?.id.startsWith('chain-');
 
     if (!isFlow && !isChain) {
-      return alert('Сначала сохраните объект, чтобы запустить его');
+      return notify.warning(t(locale, 'common.saveBeforeRun'));
     }
-
-    const confirmRun = window.confirm("Are you sure you want run this?");
-    if (!confirmRun) return;
 
     const objectType = isChain ? 'chain' : 'flow';
 
@@ -912,15 +928,23 @@ export default function App() {
       ? activeTab.id.replace('chain-', '')
       : activeTab.id.replace('flow-', '');
 
+    const savedObject = (isChain ? savedChains : savedFlows).find((item) => String(item.id) === objectId);
+    const confirmed = await confirmDialog({
+      title: t(locale, isChain ? 'common.chainRunTitle' : 'common.flowRunTitle'),
+      message: `${savedObject?.name || activeTab.name} (${objectId})`,
+      confirmText: t(locale, 'common.run')
+    });
+    if (!confirmed) return;
+
     try {
-      const res = await axios.post(`${API_URL}/run-object`, {
+      await axios.post(`${API_URL}/run-object`, {
         object_type: objectType,
         object_id: Number(objectId)
       });
 
-      alert(`Runned: ${res.data.message}`);
+      notify.success(t(locale, isChain ? 'common.chainRunStarted' : 'common.flowRunStarted'));
     } catch (err) {
-      alert('Run error: ' + (err.response?.data?.detail || err.message));
+      notify.error(t(locale, 'common.runFailed'), err);
     }
   };
 
@@ -931,11 +955,11 @@ export default function App() {
 
   const saveCron = async () => {
     if (!activeChainId) {
-      return alert('Сначала сохраните process chain');
+      return notify.warning(t(locale, 'common.chainSaveFirst'));
     }
 
     if (!cronExpr.trim()) {
-      return alert('Введите cron выражение');
+      return notify.warning(t(locale, 'common.cronEmpty'));
     }
 
     try {
@@ -947,9 +971,9 @@ export default function App() {
       });
 
       setChainSchedule(res.data);
-      alert('Cron сохранён');
+      notify.success(t(locale, 'common.cronSaved'));
     } catch (err) {
-      alert('Cron error: ' + (err.response?.data?.detail || err.message));
+      notify.error(t(locale, 'common.cronSaveFailed'), err);
     } finally {
       setCronLoading(false);
     }
@@ -957,11 +981,11 @@ export default function App() {
 
   const enableCron = async () => {
     if (!activeChainId) {
-      return alert('Сначала сохраните process chain');
+      return notify.warning(t(locale, 'common.chainSaveFirst'));
     }
 
     if (!cronExpr.trim()) {
-      return alert('Введите cron выражение');
+      return notify.warning(t(locale, 'common.cronEmpty'));
     }
 
     try {
@@ -974,8 +998,9 @@ export default function App() {
 
       const res = await axios.post(`${API_URL}/process-chain-schedules/${activeChainId}/enable`);
       setChainSchedule(res.data);
+      notify.success(t(locale, 'common.cronEnabled'));
     } catch (err) {
-      alert('Cron error: ' + (err.response?.data?.detail || err.message));
+      notify.error(t(locale, 'common.cronEnableFailed'), err);
     } finally {
       setCronLoading(false);
     }
@@ -989,8 +1014,9 @@ export default function App() {
 
       const res = await axios.post(`${API_URL}/process-chain-schedules/${activeChainId}/pause`);
       setChainSchedule(res.data);
+      notify.success(t(locale, 'common.cronPaused'));
     } catch (err) {
-      alert('Cron error: ' + (err.response?.data?.detail || err.message));
+      notify.error(t(locale, 'common.cronPauseFailed'), err);
     } finally {
       setCronLoading(false);
     }
@@ -1272,7 +1298,7 @@ export default function App() {
             // Прямая навигация не передаёт Authorization-заголовок, поэтому грузим HTML через fetch и открываем как blob.
             const response = await fetch(`${API_URL}/auto-docs/html`);
             if (!response.ok) {
-              alert('Не удалось открыть автодокументацию');
+              notify.error(t(locale, 'common.autoDocsFailed'), `HTTP ${response.status}`);
               return;
             }
             const html = await response.blob();
@@ -1465,7 +1491,7 @@ export default function App() {
                   />
                 ) : (
                   <>
-                    <div style={{
+                    <div className="belt-canvas-toolbar" style={{
                       position: 'absolute',
                       top: 15,
                       left: 15,
@@ -1485,7 +1511,7 @@ export default function App() {
                         {t(locale, 'common.apply')}
                       </button>
 
-                      <button onClick={saveFlow} className="belt-action belt-action-primary">
+                      <button onClick={saveFlow} className="belt-action">
                         <TopbarIcon icon="save" size={16} />
                         {t(locale, 'common.save')}
                       </button>
@@ -1560,7 +1586,7 @@ export default function App() {
                     {t(locale, 'common.test')}
                   </button>
                   <button onClick={saveConnection}
-                    className="belt-action belt-action-primary">
+                    className="belt-action">
                     <TopbarIcon icon="save" size={16} />
                     {t(locale, 'common.save')}
                   </button>

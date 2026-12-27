@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import useStore from './store';
 import { t } from './i18n';
+import { confirmDialog, notify } from './Components/Feedback';
 
 import {
   normalizeConnectionType,
@@ -116,13 +117,13 @@ const NodeSettings = ({ activeTab, connections }) => {
         setFormData(data);
         setPendingFiles([]);
       } catch (e) {
-        alert(`Upload error: ${e.message}`);
+        notify.error(t(locale, 'common.fileUploadFailed'), e);
         return;
       }
     }
 
     updateNodeInFlow(activeTab.parentFlowId, activeTab.nodeId, data);
-    alert("Сохранено в модель потока");
+    notify.success(t(locale, 'common.nodeApplied'));
   };
 
   const readJsonResponse = async (res) => {
@@ -211,7 +212,7 @@ const NodeSettings = ({ activeTab, connections }) => {
     try {
       applyPreviewResult(await fetchFilePreview());
     } catch (e) {
-      alert(`Error load columns: ${e.message}`);
+      notify.error(t(locale, 'common.columnsLoadFailed'), e);
     } finally {
       setLoadingFileColumns(false);
     }
@@ -334,7 +335,7 @@ const NodeSettings = ({ activeTab, connections }) => {
 
   const handleUploadPythonFile = async () => {
     if (!pythonUploadFile) {
-      alert("Select .py file");
+      notify.warning(t(locale, 'common.fileSelectPython'));
       return;
     }
 
@@ -359,7 +360,11 @@ const NodeSettings = ({ activeTab, connections }) => {
       let data = await res.json();
 
       if (res.status === 409) {
-        const ok = window.confirm("Файл уже существует. Перезаписать?");
+        const ok = await confirmDialog({
+          title: t(locale, 'common.fileOverwriteTitle'),
+          message: `${pythonUploadFile.name}\n\n${t(locale, 'common.fileOverwriteHint')}`,
+          confirmText: t(locale, 'common.overwrite')
+        });
         if (!ok) return;
 
         res = await upload(true);
@@ -376,9 +381,9 @@ const NodeSettings = ({ activeTab, connections }) => {
 
       handleChange("script_path", data.path);
 
-      alert("Python file uploaded");
+      notify.success(t(locale, 'common.fileUploaded'));
     } catch (e) {
-      alert(`Upload error: ${e.message}`);
+      notify.error(t(locale, 'common.fileUploadFailed'), e);
     }
   };
 
@@ -396,7 +401,7 @@ const NodeSettings = ({ activeTab, connections }) => {
     if (loadingColumns) return;
 
     if (!formData.connection_id || !formData.table_name) {
-      alert("Input Connection and Source table name");
+      notify.warning(t(locale, 'common.columnsSourceEmpty'));
       return;
     }
 
@@ -434,13 +439,13 @@ const NodeSettings = ({ activeTab, connections }) => {
       );
 
       if (!filteredColumns.length) {
-        alert("No business columns found");
+        notify.warning(t(locale, 'common.columnsNotFound'));
         return;
       }
 
       handleChange("columns", filteredColumns.join(", "));
     } catch (e) {
-      alert(`Error load columns: ${e.message}`);
+      notify.error(t(locale, 'common.columnsLoadFailed'), e);
     } finally {
       setTimeout(() => setLoadingColumns(false), 500);
     }
@@ -450,7 +455,7 @@ const NodeSettings = ({ activeTab, connections }) => {
     if (loadingTargetColumns) return;
 
     if (!formData.connection_id || !formData.target_table) {
-      alert("Input Connection and Target table name");
+      notify.warning(t(locale, 'common.columnsTargetEmpty'));
       return;
     }
 
@@ -490,13 +495,13 @@ const NodeSettings = ({ activeTab, connections }) => {
       );
 
       if (!filteredColumns.length) {
-        alert("No business columns found");
+        notify.warning(t(locale, 'common.columnsNotFound'));
         return;
       }
 
       handleChange("columns", filteredColumns.join(", "));
     } catch (e) {
-      alert(`Error load target columns: ${e.message}`);
+      notify.error(t(locale, 'common.columnsLoadFailed'), e);
     } finally {
       setLoadingTargetColumns(false);
     }
@@ -552,7 +557,7 @@ const NodeSettings = ({ activeTab, connections }) => {
 
   const handleDownloadPythonFile = async () => {
     if (!formData.script_path) {
-      alert("Select python file");
+      notify.warning(t(locale, 'common.fileSelectPython'));
       return;
     }
 
@@ -576,19 +581,22 @@ const NodeSettings = ({ activeTab, connections }) => {
       link.remove();
       window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      alert(`Download error: ${error.message}`);
+      notify.error(t(locale, 'common.fileDownloadFailed'), error);
     }
   };
 
   const handleDeletePythonFile = async () => {
     if (!formData.script_path) {
-      alert("Select python file");
+      notify.warning(t(locale, 'common.fileSelectPython'));
       return;
     }
 
-    const ok = window.confirm(
-      `Удалить файл?\n\n${formData.script_path}\n\nЕсли он используется в flow, запуск потом упадёт.`
-    );
+    const ok = await confirmDialog({
+      title: t(locale, 'common.fileDeleteTitle'),
+      message: `${formData.script_path}\n\n${t(locale, 'common.fileDeleteHint')}`,
+      confirmText: t(locale, 'common.delete'),
+      danger: true
+    });
 
     if (!ok) return;
 
@@ -610,9 +618,9 @@ const NodeSettings = ({ activeTab, connections }) => {
 
       handleChange("script_path", "");
 
-      alert("Python file deleted");
+      notify.success(t(locale, 'common.fileDeleted'));
     } catch (e) {
-      alert(`Delete error: ${e.message}`);
+      notify.error(t(locale, 'common.fileDeleteFailed'), e);
     }
   };
 

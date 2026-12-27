@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import useStore from '../../store';
+import { t } from '../../i18n';
+import { notify } from '../../Components/Feedback';
 
 const inputStyle = {
   width: '100%',
@@ -87,7 +90,8 @@ export default function FileSourceFields({
     const list = Array.from(fileList || []).filter((f) => matchesFileType(f.name, fileFormat));
 
     if (!list.length) {
-      alert(`No ${FILE_EXTENSIONS[fileFormat].join(', ')} files selected`);
+      const { locale } = useStore.getState();
+      notify.warning(`${t(locale, 'common.fileWrongType')} ${FILE_EXTENSIONS[fileFormat].join(', ')}`);
       return;
     }
 
