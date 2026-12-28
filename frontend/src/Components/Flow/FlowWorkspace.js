@@ -31,7 +31,7 @@ function NodeCard({ node, connections, selected, onSelect }) {
 
 // Integration/transformation flow: the set of nodes is fixed, so they are a row of cards
 // and the rest of the space belongs to the settings of the selected node.
-export default function FlowWorkspace({ activeTab, connections, onApply, onSave, onRun }) {
+export default function FlowWorkspace({ activeTab, connections, onSave, onRun }) {
   const { locale, setSelectedNode } = useStore();
 
   const nodes = [...(activeTab.data?.nodes || [])].sort(
@@ -51,10 +51,6 @@ export default function FlowWorkspace({ activeTab, connections, onApply, onSave,
           borderRadius: '5px',
           border: '1px solid var(--border)'
         }}>
-          <button type="button" onClick={onApply} className="belt-action">
-            <TopbarIcon icon="check" size={16} />
-            {t(locale, 'common.apply')}
-          </button>
           <button type="button" onClick={onSave} className="belt-action">
             <TopbarIcon icon="save" size={16} />
             {t(locale, 'common.save')}

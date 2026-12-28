@@ -36,7 +36,6 @@ export default function ProcessChainWorkspace({
   onCloseNodeSettings,
   updateNodeData,
   addNode,
-  handleApplyToStore,
   saveFlow,
   runFlow,
   apiUrl
@@ -194,7 +193,6 @@ export default function ProcessChainWorkspace({
         apiUrl={apiUrl}
         isChainMonitoring={isChainMonitoring}
         addNode={addNode}
-        handleApplyToStore={handleApplyToStore}
         saveFlow={saveFlow}
         runFlow={runFlow}
         onOpenNotifications={() => setNotificationsModalOpen(true)}

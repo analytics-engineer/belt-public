@@ -4,8 +4,8 @@ import TopbarButton, { TopbarIcon } from './TopbarButton';
 import CreateMenu from './CreateMenu';
 import {
   addEdge,
-  useNodesState,
-  useEdgesState
+  applyNodeChanges,
+  applyEdgeChanges
 } from 'reactflow';
 import 'reactflow/dist/style.css';
 import axios from 'axios';
@@ -39,12 +39,21 @@ const API_URL = ["3000", "5173"].includes(window.location.port)
 const OperationsTab = lazy(() => import('./OperationsTab'));
 
 export default function App() {
-  const { tabs, activeTabId, addTab, updateTabFileData, setActiveTab, replaceTab, chainMonitorByTab,
+  const { tabs, activeTabId, addTab, updateTabFileData, changeTabFileData, setActiveTab, replaceTab, chainMonitorByTab,
     setChainMonitorState, setUserSettings, locale, theme, logo, loadLogo, openMonitoringTab } = useStore();
 
   const activeTab = tabs.find((t) => t.id === activeTabId);
-  const [nodes, setNodes, onNodesChange] = useNodesState([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+  // The store is the only copy of the canvas, so every change is kept when switching tabs.
+  const nodes = activeTab?.data?.nodes || [];
+  const edges = activeTab?.data?.edges || [];
+  const setNodes = useCallback((update) => changeTabFileData(
+    useStore.getState().activeTabId, (data) => ({ nodes: update(data.nodes || []) })
+  ), [changeTabFileData]);
+  const setEdges = useCallback((update) => changeTabFileData(
+    useStore.getState().activeTabId, (data) => ({ edges: update(data.edges || []) })
+  ), [changeTabFileData]);
+  const onNodesChange = useCallback((changes) => setNodes((nds) => applyNodeChanges(changes, nds)), [setNodes]);
+  const onEdgesChange = useCallback((changes) => setEdges((eds) => applyEdgeChanges(changes, eds)), [setEdges]);
   const [savedFlows, setSavedFlows] = useState([]);
   const [savedChains, setSavedChains] = useState([]);
   const [connections, setConnections] = useState([]);
@@ -194,20 +203,17 @@ export default function App() {
       if (!name) return;
     }
 
-    // A process chain is edited on the canvas; other flows are edited right in the tab data.
-    const flowNodes = isProcessChain ? nodes : activeTab.data.nodes;
-    const flowEdges = isProcessChain ? edges : activeTab.data.edges;
-    const cleanNodes = flowNodes.map(({ selected, ...node }) => node);
+    const cleanNodes = nodes.map(({ selected, ...node }) => node);
 
     const objectData = {
       ...activeTab.data,
       nodes: cleanNodes,
-      edges: flowEdges,
+      edges,
       flow_type: activeTab.flow_type
     };
 
     // Сначала storage вкладки, потом мета база: иначе при возврате на вкладку появится старая схема.
-    updateTabFileData(activeTab.id, { nodes: cleanNodes, edges: flowEdges });
+    updateTabFileData(activeTab.id, { nodes: cleanNodes, edges });
 
     try {
       if (isExistingObject) {
@@ -295,9 +301,6 @@ export default function App() {
   };
 
   const handleCreateFlow_old = (flowType) => {
-    setNodes([]);
-    setEdges([]);
-
     let title = 'New Flow';
     let tabKind = 'flow';
 
@@ -441,9 +444,6 @@ export default function App() {
       ];
     }
 
-    setNodes(defaultNodes);
-    setEdges(defaultEdges);
-
     addTab({
       id: tabId,
       title,
@@ -459,13 +459,6 @@ export default function App() {
   };
 
   {/*const updateTabFileData = useStore((state) => state.updateTabFileData);*/ }
-
-  useEffect(() => {
-    if (activeTab?.type === 'flow' && activeTab.data) {
-      setNodes(activeTab.data.nodes || []);
-      setEdges(activeTab.data.edges || []);
-    }
-  }, [activeTabId, activeTab]); // Срабатывает при каждом клике по вкладке
 
   useEffect(() => {
     fetch(`${API_URL}/api/user-settings`)
@@ -879,14 +872,6 @@ export default function App() {
         </div>
       );
     });
-  };
-
-  const handleApplyToStore = () => {
-    if (activeTab?.type === 'flow') {
-      // Записываем текущее состояние холста в память вкладки
-      updateTabFileData(activeTab.id, { nodes, edges });
-      notify.success(t(locale, 'common.nodeApplied'));
-    }
   };
 
   const runFlow = async () => {
@@ -1464,7 +1449,6 @@ export default function App() {
                     onCloseNodeSettings={() => setChainSettingsNodeId(null)}
                     updateNodeData={updateNodeData}
                     addNode={addNode}
-                    handleApplyToStore={handleApplyToStore}
                     saveFlow={saveFlow}
                     runFlow={runFlow}
                     apiUrl={API_URL}
@@ -1473,7 +1457,6 @@ export default function App() {
                   <FlowWorkspace
                     activeTab={activeTab}
                     connections={connections}
-                    onApply={handleApplyToStore}
                     onSave={saveFlow}
                     onRun={runFlow}
                   />

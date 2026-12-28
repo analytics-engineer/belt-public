@@ -11,7 +11,6 @@ export default function ProcessChainToolbar({
     apiUrl,
     isChainMonitoring,
     addNode,
-    handleApplyToStore,
     saveFlow,
     runFlow,
     onOpenNotifications
@@ -87,14 +86,6 @@ export default function ProcessChainToolbar({
                     </button>
 
                     <div style={{ width: '1px', background: 'var(--border-strong)', margin: '0 5px' }}></div>
-
-                    <button
-                        onClick={handleApplyToStore}
-                        className="belt-action"
-                    >
-                        <TopbarIcon icon="check" size={16} />
-                        {t(locale, 'common.apply')}
-                    </button>
 
                     <button onClick={saveFlow} className="belt-action">
                         <TopbarIcon icon="save" size={16} />

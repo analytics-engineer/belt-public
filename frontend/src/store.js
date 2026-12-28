@@ -170,6 +170,11 @@ const useStore = create((set, get) => ({
     tabs: state.tabs.map(t => t.id === id ? { ...t, data: { ...t.data, ...newData } } : t)
   })),
 
+  // update gets the current tab data and returns the fields to change.
+  changeTabFileData: (id, update) => set((state) => ({
+    tabs: state.tabs.map(t => t.id === id ? { ...t, data: { ...t.data, ...update(t.data || {}) } } : t)
+  })),
+
   updateTabTitle: (id, newTitle) => set((state) => ({
     tabs: state.tabs.map((t) => (t.id === id ? { ...t, title: newTitle } : t))
   })),
