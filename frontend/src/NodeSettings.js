@@ -20,28 +20,25 @@ import SqlEditor from './nodeSettings/fields/SqlEditor';
 import UniversalTable from './UniversalTable';
 import { TopbarIcon } from './TopbarButton';
 
-const NodeSettings = ({ activeTab, connections }) => {
+const NodeSettings = ({ flowTab, nodeId, connections }) => {
   const {
-    tabs,
     updateNodeInFlow,
     locale,
     nodeSettingsSqlPreview,
     setNodeSettingsSqlPreview
   } = useStore();
 
-  // 1. Ищем родительский поток в сторе, а не в пропсах
-  const parentFlow = tabs.find(t => t.id === activeTab.parentFlowId);
+  const node = flowTab.data?.nodes?.find((n) => n.id === nodeId);
 
-  // 2. Ищем ноду внутри данных этого потока
-  const node = parentFlow?.data?.nodes?.find(n => n.id === activeTab.nodeId);
+  // The form edits the node in the flow directly; Save on the flow writes it to the database.
+  const formData = node?.data || {};
+  const previewKey = `${flowTab.id}/${nodeId}`;
 
-  // 3. Локальный стейт для формы
-  const [formData, setFormData] = useState(node ? node.data : {});
   const [pythonFiles, setPythonFiles] = useState([]);
   const [pythonUploadFile, setPythonUploadFile] = useState(null);
   const [loadingTargetColumns, setLoadingTargetColumns] = useState(false);
   const [loadingColumns, setLoadingColumns] = useState(false);
-  const sqlPreviewState = nodeSettingsSqlPreview[activeTab.id] || {
+  const sqlPreviewState = nodeSettingsSqlPreview[previewKey] || {
     rows: [],
     open: false,
     loading: false,
@@ -55,24 +52,18 @@ const NodeSettings = ({ activeTab, connections }) => {
   } = sqlPreviewState;
 
   const updateSqlPreview = (patch) => {
-    setNodeSettingsSqlPreview(activeTab.id, patch);
+    setNodeSettingsSqlPreview(previewKey, patch);
   };
 
-  // csv/excel source: files picked on the computer, uploaded to stage on Apply.
+  // csv/excel source: files picked on the computer, uploaded to stage by the Upload button.
   const [pendingFiles, setPendingFiles] = useState([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
   const [filePreview, setFilePreview] = useState({ open: false, loading: false, error: '', rows: [] });
   const [sheetOptions, setSheetOptions] = useState([]);
   const [loadingFileColumns, setLoadingFileColumns] = useState(false);
 
   // Results of the target tests preview: one entry per "-- @test" query.
   const [testsPreview, setTestsPreview] = useState({ open: false, loading: false, error: '', results: [] });
-
-  // Важно: если нода в сторе обновилась, синхронизируем локальный стейт
-  useEffect(() => {
-    if (node) {
-      setFormData(node.data);
-    }
-  }, [node]);
 
   useEffect(() => {
     const selected = connections.find(
@@ -105,25 +96,21 @@ const NodeSettings = ({ activeTab, connections }) => {
   if (!node) return <div style={{ padding: '20px', color: 'var(--text)' }}>Node not found or flow closed</div>;
 
   const handleChange = (field, value) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+    updateNodeInFlow(flowTab.id, nodeId, { [field]: value });
   };
 
-  const handleApply = async () => {
-    let data = formData;
+  const handleUploadFiles = async () => {
+    setUploadingFiles(true);
 
-    if (isFileSource && pendingFiles.length) {
-      try {
-        data = { ...formData, ...(await uploadPendingFiles()) };
-        setFormData(data);
-        setPendingFiles([]);
-      } catch (e) {
-        notify.error(t(locale, 'common.fileUploadFailed'), e);
-        return;
-      }
+    try {
+      updateNodeInFlow(flowTab.id, nodeId, await uploadPendingFiles());
+      setPendingFiles([]);
+      notify.success(t(locale, 'common.fileUploaded'));
+    } catch (e) {
+      notify.error(t(locale, 'common.fileUploadFailed'), e);
+    } finally {
+      setUploadingFiles(false);
     }
-
-    updateNodeInFlow(activeTab.parentFlowId, activeTab.nodeId, data);
-    notify.success(t(locale, 'common.nodeApplied'));
   };
 
   const readJsonResponse = async (res) => {
@@ -514,9 +501,9 @@ const NodeSettings = ({ activeTab, connections }) => {
   const isOutputNode = node?.type === 'output';
 
   const showConnection = !(
-    activeTab?.flow_type === 'process_chain' ||
+    flowTab?.flow_type === 'process_chain' ||
     (
-      activeTab?.flow_type === 'transformation' &&
+      flowTab?.flow_type === 'transformation' &&
       node?.type === 'default'
     )
   );
@@ -532,18 +519,18 @@ const NodeSettings = ({ activeTab, connections }) => {
 
   const isTargetWithTests =
     (isPostgresTarget || isClickHouseTarget) &&
-    ['integration', 'transformation'].includes(activeTab?.flow_type);
+    ['integration', 'transformation'].includes(flowTab?.flow_type);
 
   // SQL dialect for the transform node's editor is driven by the flow's target connection.
-  const transformOutputNode = parentFlow?.data?.nodes?.find((n) => n.type === 'output');
+  const transformOutputNode = flowTab?.data?.nodes?.find((n) => n.type === 'output');
   const transformOutputConnection = getSelectedConnection(connections, transformOutputNode?.data?.connection_id);
   const transformSqlDialect = normalizeConnectionType(transformOutputConnection?.connection_type);
 
   const allowPythonConnection =
-    activeTab?.flow_type === 'integration' && node?.type === 'input';
+    flowTab?.flow_type === 'integration' && node?.type === 'input';
 
   const allowClickhouseConnection =
-    activeTab?.flow_type === 'integration' && node?.type === 'input';
+    flowTab?.flow_type === 'integration' && node?.type === 'input';
 
   const connectionOptions = connections.filter((c) => {
     const type = normalizeConnectionType(c.connection_type);
@@ -639,39 +626,36 @@ const NodeSettings = ({ activeTab, connections }) => {
   };
 
   const activeFlowTypeName = getFlowTypeName(
-    activeTab?.flow_type || activeTab?.type
+    flowTab?.flow_type || flowTab?.type
   );
 
 
 
   return (
     <div style={{ position: 'relative', padding: '15px', width: '100%', height: '100%', maxWidth: 'none', boxSizing: 'border-box', overflowY: 'auto', color: 'var(--text)' }}>
-      <div className="belt-panel" style={{ width: 'fit-content' }}>
-        <button
-          onClick={handleApply}
-          className="belt-action belt-action-primary"
-        >
-          <TopbarIcon icon="check" size={16} />
-          {t(locale, 'common.apply')}
-        </button>
-        {isFileSource && activeTab.flow_type === 'integration' && (
-          <>
-            <div style={{ width: '1px', background: 'var(--border)', height: '20px', margin: '0 2px' }}></div>
-            <button
-              type="button"
-              onClick={handleFilePreview}
-              disabled={filePreview.loading}
-              className="belt-action"
-            >
-              <TopbarIcon icon="details" size={16} />
-              Preview
-            </button>
-          </>
-        )}
-        {activeTab.flow_type === 'transformation' && node?.type === 'default' && (
-          <div style={{ width: '1px', background: 'var(--border)', height: '20px', margin: '0 2px' }}></div>
-        )}
-        {activeTab.flow_type === 'transformation' && node?.type === 'default' && (
+      {isFileSource && flowTab.flow_type === 'integration' && (
+        <div className="belt-panel" style={{ width: 'fit-content', marginBottom: '20px' }}>
+          <button
+            type="button"
+            onClick={handleUploadFiles}
+            disabled={!pendingFiles.length || uploadingFiles}
+            className="belt-action belt-action-primary"
+          >
+            {t(locale, 'common.upload')}
+          </button>
+          <button
+            type="button"
+            onClick={handleFilePreview}
+            disabled={filePreview.loading}
+            className="belt-action"
+          >
+            <TopbarIcon icon="details" size={16} />
+            Preview
+          </button>
+        </div>
+      )}
+      {flowTab.flow_type === 'transformation' && node.type === 'default' && (
+        <div className="belt-panel" style={{ width: 'fit-content', marginBottom: '20px' }}>
           <button
             type="button"
             onClick={handlePreviewSql}
@@ -681,10 +665,10 @@ const NodeSettings = ({ activeTab, connections }) => {
             <TopbarIcon icon="run" size={16} />
             {sqlPreviewLoading ? t(locale, 'common.sqlExecuting') : t(locale, 'common.sqlTest')}
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
-      <div style={{ margin: '20px 0 15px' }}> <span style={{ fontWeight: '600' }}>{activeFlowTypeName}: </span> {parentFlow?.title} <span>➜</span> {node.data.label}</div>
+      <div style={{ margin: '0 0 15px' }}> <span style={{ fontWeight: '600' }}>{activeFlowTypeName}: </span> {flowTab?.title} <span>➜</span> {node.data.label}</div>
 
       {showConnection && (
         <div style={{ marginBottom: '20px', width: '600px' }}>
@@ -708,55 +692,7 @@ const NodeSettings = ({ activeTab, connections }) => {
         </div>
       )}
 
-      {activeTab.flow_type === 'process_chain' && (
-        <>
-          <div style={{
-            display: 'grid', gridTemplateColumns: '600px 600px', gap: '40px', alignItems: 'start'
-          }}>
-            <div>
-              <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', marginBottom: '8px' }}>
-                  Process type:
-                </label>
-                <select
-                  value={formData.step_type || 'flow'}
-                  onChange={(e) => handleChange('step_type', e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '8px',
-                    background: 'var(--input-bg)',
-                    color: 'var(--text)',
-                    border: '1px solid var(--border-strong)'
-                  }}
-                >
-                  <option value="flow">flow</option>
-                </select>
-              </div>
-
-              <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', marginBottom: '8px' }}>
-                  Flow ID:
-                </label>
-                <input
-                  type="text"
-                  value={formData.flow_id || ''}
-                  onChange={(e) => handleChange('flow_id', e.target.value)}
-                  style={{
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    padding: '8px',
-                    background: 'var(--input-bg)',
-                    color: 'var(--text)',
-                    border: '1px solid var(--border-strong)'
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {activeTab.flow_type === 'transformation' && node?.type === 'input' && (
+      {flowTab.flow_type === 'transformation' && node?.type === 'input' && (
         <>
           {isPostgresSource && (
             <PostgresTransformationSourceFields
@@ -773,7 +709,7 @@ const NodeSettings = ({ activeTab, connections }) => {
         </>
       )}
 
-      {activeTab.flow_type === 'transformation' && node?.type === 'default' && (
+      {flowTab.flow_type === 'transformation' && node?.type === 'default' && (
         <>
           <div style={{ marginBottom: '20px' }}>
             <SqlEditor
@@ -826,7 +762,7 @@ const NodeSettings = ({ activeTab, connections }) => {
       )
       }
 
-      {activeTab.flow_type === 'transformation' && node?.type === 'output' && (
+      {flowTab.flow_type === 'transformation' && node?.type === 'output' && (
         <>
           {isPostgresTarget && (
             <PostgresTransformationTargetFields
@@ -847,7 +783,7 @@ const NodeSettings = ({ activeTab, connections }) => {
         </>
       )}
 
-      {activeTab.flow_type === 'integration' && node?.type === 'input' && (
+      {flowTab.flow_type === 'integration' && node?.type === 'input' && (
         <>
           {isPostgresSource && (
             <PostgresSourceFields
@@ -924,7 +860,7 @@ const NodeSettings = ({ activeTab, connections }) => {
         </>
       )}
 
-      {activeTab.flow_type === 'integration' && node?.type === 'output' && (
+      {flowTab.flow_type === 'integration' && node?.type === 'output' && (
         <>
           {isPostgresTarget && (
             <PostgresTargetFields

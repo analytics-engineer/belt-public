@@ -21,6 +21,8 @@ function NodeActionIcon({ type }) {
 }
 
 export default function NodeActionButtons({ isMonitoring = false, onSettingsClick, onMonitorClick, onOpenObjectClick, }) {
+  if (!onSettingsClick && !onOpenObjectClick && !isMonitoring) return null;
+
   const blockNodeEvent = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -81,21 +83,23 @@ export default function NodeActionButtons({ isMonitoring = false, onSettingsClic
         pointerEvents: 'auto'
       }}
     >
-      <button
-        type="button"
-        className="nodrag nopan"
-        title="Node settings"
-        aria-label="Node settings"
-        onPointerDown={blockNodeEvent}
-        onMouseDown={blockNodeEvent}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        onClick={(e) => handleButtonClick(e, onSettingsClick)}
-        onDoubleClick={blockNodeEvent}
-        style={buttonStyle}
-      >
-        <NodeActionIcon type="settings" />
-      </button>
+      {onSettingsClick && (
+        <button
+          type="button"
+          className="nodrag nopan"
+          title="Node settings"
+          aria-label="Node settings"
+          onPointerDown={blockNodeEvent}
+          onMouseDown={blockNodeEvent}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          onClick={(e) => handleButtonClick(e, onSettingsClick)}
+          onDoubleClick={blockNodeEvent}
+          style={buttonStyle}
+        >
+          <NodeActionIcon type="settings" />
+        </button>
+      )}
 
       {onOpenObjectClick && (
         <button

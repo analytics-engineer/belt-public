@@ -27,6 +27,8 @@ const BASE = {
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
   collapse: 'M4 5v14M20 12H9M13 8l-4 4 4 4',
   expand: 'M4 5v14M9 12h11M16 8l4 4-4 4',
+  folder: 'M3 6a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6Z',
+  folderOpen: 'M3 18V6a1 1 0 0 1 1-1h5l2 3h7a1 1 0 0 1 1 1v2M3 18l3-7h16l-3 8H4a1 1 0 0 1-1-1Z',
   chevronDown: 'M5 9l7 7 7-7',
   chevronRight: 'M9 5l7 7-7 7',
   logout: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',

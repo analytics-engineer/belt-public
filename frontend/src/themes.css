@@ -271,6 +271,27 @@ body[data-theme="grey"] {
   outline: none;
 }
 
+/* Раскрытый список: строки вровень с названием группы. */
+.belt-sidebar-children {
+  margin-left: 23px;
+}
+
+/* Папка: линия под её иконкой, строки справа от неё. */
+.belt-sidebar-children-nested {
+  margin-left: 26px;
+  border-left: 1px solid var(--border);
+}
+
+/* Меню строки видно только при наведении и пока оно открыто. */
+.belt-sidebar-row-menu {
+  opacity: 0;
+}
+
+.belt-sidebar-row:hover .belt-sidebar-row-menu,
+.belt-sidebar-row-menu-open {
+  opacity: 1;
+}
+
 .belt-section-title,
 .belt-sidebar-toggle {
   display: flex;
@@ -539,3 +560,134 @@ body[data-theme="grey"] .belt-sidebar {
 }
 
 
+
+
+/* Ноды потока: полоса с карточками под кнопками, над настройками выбранной ноды. */
+.belt-flow-header {
+  flex-shrink: 0;
+  padding: 15px 15px 0;
+}
+
+.belt-node-cards {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  margin-top: 12px;
+  padding: 16px;
+  background: var(--canvas-bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.belt-node-card {
+  display: flex;
+  flex: 0 1 330px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 10px 12px;
+  background: var(--app-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.belt-node-card:hover {
+  border-color: var(--accent);
+}
+
+.belt-node-card[aria-pressed="true"] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
+}
+
+.belt-node-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.belt-node-card-title {
+  font-size: 15px;
+}
+
+.belt-node-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.belt-node-badge {
+  max-width: 100%;
+  padding: 1px 7px;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.belt-node-badge-full {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--accent);
+}
+
+.belt-node-badge-delta {
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  border-color: color-mix(in srgb, var(--success) 25%, transparent);
+  color: var(--success);
+}
+
+.belt-node-badge-object {
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+/* Связь между карточками: линия со стрелкой и точки-порты на краях карточек. */
+.belt-node-link {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  flex: 0 0 70px;
+  height: 10px;
+  background: linear-gradient(#bbb, #bbb) 0 50% / calc(100% - 10px) 2px no-repeat;
+  pointer-events: none;
+}
+
+.belt-node-link::before,
+.belt-node-link::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  background: var(--text);
+  border: 1px solid var(--app-bg);
+  border-radius: 50%;
+}
+
+.belt-node-link::before {
+  left: -5px;
+}
+
+.belt-node-link::after {
+  right: -5px;
+}
+
+.belt-node-link-arrow {
+  position: absolute;
+  top: 0;
+  right: 5px;
+  border: 5px solid transparent;
+  border-left: 8px solid #bbb;
+  border-right: 0;
+}

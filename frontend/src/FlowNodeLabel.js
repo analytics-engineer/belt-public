@@ -1,6 +1,7 @@
 import React from 'react';
 import NodeActionButtons from './NodeActionButtons';
 import useStore from './store';
+import { getNodeBadges } from './nodeSettings/nodeBadges';
 
 export default function FlowNodeLabel({ node, activeTab, savedFlows, connections = [], mode = 'modeling', apiUrl, chainRunId, onNodeSettings }) {
   const isProcessChain = activeTab?.flow_type === 'process_chain';
@@ -8,7 +9,6 @@ export default function FlowNodeLabel({ node, activeTab, savedFlows, connections
   const isTarget = !isProcessChain && node.type === 'output';
   const isSourceOrTarget = isSource || isTarget;
   const isMonitoring = mode === 'monitoring';
-  const openNodeSettingsTab = useStore((state) => state.openNodeSettingsTab);
   const openChainNodeFlowMonitoringTab = useStore((state) => state.openChainNodeFlowMonitoringTab);
   const openFlowObjectFromNode = useStore((state) => state.openFlowObjectFromNode);
 
@@ -24,29 +24,9 @@ export default function FlowNodeLabel({ node, activeTab, savedFlows, connections
 
 
 
-  const nodeConnection = connections.find(
-    (c) => String(c.id) === String(node.data?.connection_id)
-  );
-
-  const connectionType = nodeConnection?.connection_type || '';
-
-  const connectionBadge = isSourceOrTarget && node.data?.connection_id
-    ? `${node.data.connection_id}-${connectionType}`
-    : null;
-
-  const modeBadge = isSource && node.data?.mode
-    ? node.data.mode
-    : null;
-
-  const objectName = isSource
-    ? [node.data?.schema_name, node.data?.table_name].filter(Boolean).join('.')
-    : isTarget
-      ? [node.data?.schema_name, node.data?.target_table].filter(Boolean).join('.')
-      : '';
-
-  const objectBadge = isSourceOrTarget && objectName
-    ? objectName
-    : null;
+  const { connection: connectionBadge, mode: modeBadge, object: objectBadge } = isProcessChain
+    ? {}
+    : getNodeBadges(node, connections);
 
   const baseBadgeStyle = {
     fontSize: '7px',
@@ -105,7 +85,7 @@ export default function FlowNodeLabel({ node, activeTab, savedFlows, connections
     >
       <NodeActionButtons
         isMonitoring={isProcessChain && isMonitoring}
-        onSettingsClick={onNodeSettings ? () => onNodeSettings(null, node) : () => openNodeSettingsTab({ activeTab, node })}
+        onSettingsClick={onNodeSettings ? () => onNodeSettings(null, node) : undefined}
         onOpenObjectClick={isProcessChain ? () => openFlowObjectFromNode({ apiUrl, node }) : undefined}
         onMonitorClick={() => openChainNodeFlowMonitoringTab({ apiUrl, activeTab, node, chainRunId })}
       />

@@ -101,18 +101,18 @@ export default function PythonSourceFields({
               {t(locale, 'common.download')}
             </button>
 
-            <button type="button" onClick={handleDeletePythonFile} className="belt-action belt-action-danger">
-              <TopbarIcon icon="trash" size={16} />
-              {t(locale, 'common.delete')}
-            </button>
-
             <button
               type="button"
               onClick={toggleCode}
               disabled={!formData.script_path}
               className="belt-action"
             >
-              {codeVisible ? 'Hide code' : 'Code'}
+              {codeVisible ? 'Hide code' : 'View code'}
+            </button>
+
+            <button type="button" onClick={handleDeletePythonFile} className="belt-action belt-action-danger" style={{ marginLeft: 'auto' }}>
+              <TopbarIcon icon="trash" size={16} />
+              {t(locale, 'common.delete')}
             </button>
           </div>
         </div>
@@ -132,16 +132,6 @@ export default function PythonSourceFields({
         </div>
 
         <div style={{ marginBottom: '20px' }}>
-          <label style={{ display: 'block', marginBottom: '8px' }}>Mode:</label>
-          <select value={formData.mode || 'full'} onChange={(e) => handleChange('mode', e.target.value)} style={selectStyle}>
-            <option value="full">full</option>
-            <option value="delta">delta</option>
-          </select>
-        </div>
-      </div>
-
-      <div>
-        <div style={{ marginBottom: '20px', marginTop: '-81px' }}>
           <label style={{ display: 'block', marginBottom: '8px' }}>Upload Python script:</label>
           <div style={{ display: 'flex' }}>
             <input
@@ -157,6 +147,16 @@ export default function PythonSourceFields({
             <TopbarIcon icon="upload" size={16} />
             {t(locale, 'common.upload')}
           </button>
+        </div>
+      </div>
+
+      <div>
+        <div style={{ marginBottom: '12px', marginTop: '-81px' }}>
+          <label style={{ display: 'block', marginBottom: '8px' }}>Mode:</label>
+          <select value={formData.mode || 'full'} onChange={(e) => handleChange('mode', e.target.value)} style={selectStyle}>
+            <option value="full">full</option>
+            <option value="delta">delta</option>
+          </select>
         </div>
 
         {formData.mode === 'delta' && (

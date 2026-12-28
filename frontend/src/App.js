@@ -2,10 +2,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react';
 import TopbarButton, { TopbarIcon } from './TopbarButton';
 import CreateMenu from './CreateMenu';
-import ReactFlow, {
+import {
   addEdge,
-  Background,
-  Controls,
   useNodesState,
   useEdgesState
 } from 'reactflow';
@@ -16,10 +14,9 @@ import Tabs from './Tabs';
 import { t } from './i18n';
 import { confirmDialog, notify } from './Components/Feedback';
 import StartScreen from './Components/StartScreen/StartScreen';
-import NodeSettings from './NodeSettings';
+import FlowWorkspace from './Components/Flow/FlowWorkspace';
 import MonitoringTab from './Components/Monitoring/MonitoringTab';
 import LineageTab from './LineageTab';
-import FlowNodeLabel from './FlowNodeLabel';
 import { getConnectionConfigTemplate } from './src/connectionConfigTemplates';
 import ProcessChainWorkspace from './Components/ProcessChain/ProcessChainWorkspace';
 import SettingsModal from './Components/Settings/SettingsModal';
@@ -43,7 +40,7 @@ const OperationsTab = lazy(() => import('./OperationsTab'));
 
 export default function App() {
   const { tabs, activeTabId, addTab, updateTabFileData, setActiveTab, replaceTab, chainMonitorByTab,
-    setChainMonitorState, setUserSettings, locale, theme, logo, loadLogo, openMonitoringTab, openNodeSettingsTab } = useStore();
+    setChainMonitorState, setUserSettings, locale, theme, logo, loadLogo, openMonitoringTab } = useStore();
 
   const activeTab = tabs.find((t) => t.id === activeTabId);
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
@@ -172,45 +169,11 @@ export default function App() {
     },
   }, eds)), [setEdges]);
 
-  const onNodeDoubleClick_old = (event, node) => {
-    const flowTitle = activeTab.title;
-
-    let displayNodeType =
-      activeTab.flow_type === 'transformation' && node.type === 'default'
-        ? 'transform'
-        : node.type;
-
-    if (activeTab.flow_type === 'process_chain') {
-      displayNodeType = `flow ${node.data?.flow_id || 'not selected'}`;
-    }
-
-    addTab({
-      id: `settings-${activeTab.id}-${node.id}`,
-      title: `${flowTitle} / ${displayNodeType}`,
-      type: 'settings',
-      tabKind:
-        node.type === 'output' ? 'target_node' :
-          node.type === 'default' ? 'transform_node' :
-            node.type === 'flow' ? 'chain_flow_node' :
-              'source_node',
-      nodeId: node.id,
-      parentFlowId: activeTab.id,
-      flow_type: activeTab.flow_type
-    });
-  };
-
   const chainSettingsNode = nodes.find(
     (node) => node.id === chainSettingsNodeId
   );
 
-  const onNodeSettingsOpen = (event, node) => {
-    if (activeTab?.flow_type === 'process_chain') {
-      setChainSettingsNodeId(node.id);
-      return;
-    }
-
-    openNodeSettingsTab({ activeTab, node });
-  };
+  const onNodeSettingsOpen = (event, node) => setChainSettingsNodeId(node.id);
 
   const saveFlow = async () => {
     const isProcessChain = activeTab?.flow_type === 'process_chain';
@@ -231,17 +194,20 @@ export default function App() {
       if (!name) return;
     }
 
-    const cleanNodes = nodes.map(({ selected, ...node }) => node);
+    // A process chain is edited on the canvas; other flows are edited right in the tab data.
+    const flowNodes = isProcessChain ? nodes : activeTab.data.nodes;
+    const flowEdges = isProcessChain ? edges : activeTab.data.edges;
+    const cleanNodes = flowNodes.map(({ selected, ...node }) => node);
 
     const objectData = {
       ...activeTab.data,
       nodes: cleanNodes,
-      edges,
+      edges: flowEdges,
       flow_type: activeTab.flow_type
     };
 
     // Сначала storage вкладки, потом мета база: иначе при возврате на вкладку появится старая схема.
-    updateTabFileData(activeTab.id, { nodes: cleanNodes, edges });
+    updateTabFileData(activeTab.id, { nodes: cleanNodes, edges: flowEdges });
 
     try {
       if (isExistingObject) {
@@ -263,8 +229,7 @@ export default function App() {
           title: `${name} (${createdId})`,
           name,
           type: 'flow',
-          flow_type: activeTab.flow_type,
-          data: objectData
+          flow_type: activeTab.flow_type
         });
       }
 
@@ -531,7 +496,7 @@ export default function App() {
   const toggleFolder = (folderKey) => {
     setOpenFolders(prev => ({
       ...prev,
-      [folderKey]: prev[folderKey] === false ? true : false
+      [folderKey]: !prev[folderKey]
     }));
   };
 
@@ -785,11 +750,11 @@ export default function App() {
     return root;
   };
 
-  const renderSlashTree = (tree, depth = 0) => {
+  const renderSlashTree = (tree) => {
     return tree.map((node, index) => {
       if (node.type === 'folder') {
         const folderKey = node.path;
-        const isOpen = openFolders[folderKey] !== false;
+        const isOpen = Boolean(openFolders[folderKey]);
 
         return (
           <div key={`folder-${folderKey}-${index}`}>
@@ -799,7 +764,7 @@ export default function App() {
               onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
               style={{
                 cursor: 'pointer',
-                padding: `4px 10px 4px ${20 + depth * 10}px`,
+                padding: '4px 10px 4px 20px',
                 fontSize: '13px',
                 color: 'var(--text)',
                 display: 'flex',
@@ -807,13 +772,17 @@ export default function App() {
                 gap: '0px'
               }}
             >
-              <span style={{ display: 'inline-flex', width: '16px', color: 'var(--text-dim)' }}>
-                <TopbarIcon icon={isOpen ? 'chevronDown' : 'chevronRight'} size={12} />
+              <span style={{ display: 'inline-flex', width: '20px', color: 'var(--text-dim)' }}>
+                <TopbarIcon icon={isOpen ? 'folderOpen' : 'folder'} size={14} />
               </span>
               <span>{node.name}</span>
             </div>
 
-            {isOpen && renderSlashTree(node.children, depth + 1)}
+            {isOpen && (
+              <div className="belt-sidebar-children belt-sidebar-children-nested">
+                {renderSlashTree(node.children)}
+              </div>
+            )}
           </div>
         );
       }
@@ -832,12 +801,12 @@ export default function App() {
       return (
         <div
           key={`${node.entityType}-${node.id}`}
+          className="belt-sidebar-row"
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: `4px 10px 4px ${20 + depth * 10}px`,
-            borderBottom: '1px solid var(--input-bg)',
+            padding: '4px 10px 4px 20px',
             position: 'relative'
           }}
         >
@@ -849,10 +818,15 @@ export default function App() {
             style={{
               cursor: 'pointer',
               fontSize: '13px',
-              flexGrow: 1
+              flexGrow: 1,
+              minWidth: 0,
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: '8px'
             }}
           >
-            {node.name} ({node.id})
+            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{node.name}</span>
+            <span style={{ flexShrink: 0, color: 'var(--text-dim)' }}>{node.id}</span>
           </div>
 
           <div
@@ -860,6 +834,7 @@ export default function App() {
               e.stopPropagation();
               setActiveMenuId(activeMenuId === menuKey ? null : menuKey);
             }}
+            className={`belt-sidebar-row-menu${activeMenuId === menuKey ? ' belt-sidebar-row-menu-open' : ''}`}
             style={{ cursor: 'pointer', padding: '0 5px', color: 'var(--text-dim)' }}
           >
             ⋮
@@ -1212,7 +1187,6 @@ export default function App() {
   }, [activeTabId, activeTab?.connData]);
 
   const isProcessChain = activeTab?.flow_type === 'process_chain';
-  const isNormalFlow = activeTab?.type === 'flow' && !isProcessChain;
   const chainMonitorState = activeTab?.id
     ? chainMonitorByTab[activeTab.id]
     : null;
@@ -1377,7 +1351,9 @@ export default function App() {
           {!sidebarCollapsed && leftGroupsOpen.connections && (
 
             <div style={{ flexShrink: 0 }}>
-              {renderSlashTree(buildTreeBySlash(connections, 'connections'))}
+              <div className="belt-sidebar-children">
+                {renderSlashTree(buildTreeBySlash(connections, 'connections'))}
+              </div>
 
               {/* Заглушка-распорка */}
               <div style={{ height: '60px' }} />
@@ -1389,7 +1365,9 @@ export default function App() {
             <div style={{ flexShrink: 0 }}>
               {leftGroupsOpen.models && (
                 <div style={{ flexShrink: 0 }}>
-                  {renderSlashTree(buildTreeBySlash(savedFlows, 'flows'))}
+                  <div className="belt-sidebar-children">
+                    {renderSlashTree(buildTreeBySlash(savedFlows, 'flows'))}
+                  </div>
                   <div style={{ height: '60px' }} />
                 </div>
               )}
@@ -1404,7 +1382,9 @@ export default function App() {
 
           {!sidebarCollapsed && leftGroupsOpen.chains && (
             <div style={{ flexShrink: 0 }}>
-              {renderSlashTree(buildTreeBySlash(savedChains, 'process-chains'))}
+              <div className="belt-sidebar-children">
+                {renderSlashTree(buildTreeBySlash(savedChains, 'process-chains'))}
+              </div>
               <div style={{ height: '60px' }} />
             </div>
           )}
@@ -1490,89 +1470,15 @@ export default function App() {
                     apiUrl={API_URL}
                   />
                 ) : (
-                  <>
-                    <div className="belt-canvas-toolbar" style={{
-                      position: 'absolute',
-                      top: 15,
-                      left: 15,
-                      zIndex: 5,
-                      display: 'flex',
-                      gap: '10px',
-                      background: 'var(--button-area)',
-                      padding: '8px',
-                      borderRadius: '5px',
-                      border: '1px solid var(--border)'
-                    }}>
-                      <button
-                        onClick={handleApplyToStore}
-                        className="belt-action"
-                      >
-                        <TopbarIcon icon="check" size={16} />
-                        {t(locale, 'common.apply')}
-                      </button>
-
-                      <button onClick={saveFlow} className="belt-action">
-                        <TopbarIcon icon="save" size={16} />
-                        {t(locale, 'common.save')}
-                      </button>
-
-                      <div style={{ width: '1px', background: 'var(--border-strong)', margin: '0 5px' }}></div>
-
-                      <button
-                        onClick={runFlow}
-                        className="belt-action belt-action-run"
-                      >
-                        <TopbarIcon icon="run" size={16} />
-                        {t(locale, 'common.run')}
-                      </button>
-                    </div>
-
-                    <ReactFlow
-                      nodes={displayedNodes.map((n) => ({
-                        ...n,
-                        style: {
-                          ...n.style,
-                          padding: 0,
-                          border: '1px solid var(--border-node)',
-                        },
-                        data: {
-                          ...n.data,
-                          label: (
-                            <FlowNodeLabel
-                              node={n}
-                              activeTab={activeTab}
-                              savedFlows={savedFlows}
-                              connections={connections}
-                            />
-                          )
-                        }
-                      }))}
-                      edges={displayedEdges}
-                      onNodesChange={onNodesChange}
-                      onEdgesChange={onEdgesChange}
-                      onConnect={isNormalFlow ? undefined : onConnect}
-                      onNodeDoubleClick={onNodeSettingsOpen}
-                      deleteKeyCode={isNormalFlow ? null : ['Backspace', 'Delete']}
-                      nodesDraggable={true}
-                      nodesConnectable={true}
-                      edgesUpdatable={true}
-                      fitView
-                    >
-                      <Background color="var(--grid)" gap={16} size={1} />
-                      <Controls />
-                    </ReactFlow>
-                  </>
+                  <FlowWorkspace
+                    activeTab={activeTab}
+                    connections={connections}
+                    onApply={handleApplyToStore}
+                    onSave={saveFlow}
+                    onRun={runFlow}
+                  />
                 )}
               </>
-            )}
-
-            {activeTab?.type === 'settings' && (
-              <NodeSettings
-                activeTab={activeTab}
-                nodes={nodes}
-                connections={connections}
-                updateNodeData={updateNodeData}
-              />
             )}
 
             {activeTab?.type === 'conn_form' && (

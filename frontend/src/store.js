@@ -107,34 +107,9 @@ const useStore = create((set, get) => ({
     };
   }),
 
-  openNodeSettingsTab: ({ activeTab, node }) => {
-    if (!activeTab || !node) return;
-
-    const flowTitle = activeTab.title;
-
-    let displayNodeType =
-      activeTab.flow_type === 'transformation' && node.type === 'default'
-        ? 'transform'
-        : node.type;
-
-    if (activeTab.flow_type === 'process_chain') {
-      displayNodeType = `flow ${node.data?.flow_id || 'not selected'}`;
-    }
-
-    get().addTab({
-      id: `settings-${activeTab.id}-${node.id}`,
-      title: `${flowTitle} / ${displayNodeType}`,
-      type: 'settings',
-      tabKind:
-        node.type === 'output' ? 'target_node' :
-          node.type === 'default' ? 'transform_node' :
-            node.type === 'flow' ? 'chain_flow_node' :
-              'source_node',
-      nodeId: node.id,
-      parentFlowId: activeTab.id,
-      flow_type: activeTab.flow_type
-    });
-  },
+  setSelectedNode: (tabId, nodeId) => set((state) => ({
+    tabs: state.tabs.map((tab) => tab.id === tabId ? { ...tab, selectedNodeId: nodeId } : tab)
+  })),
 
   openFlowObjectFromNode: async ({ apiUrl, node }) => {
     const flowId = node?.data?.flow_id;
@@ -217,34 +192,23 @@ const useStore = create((set, get) => ({
   })),
 
   closeTab: (id) => set((state) => {
-    const idsToClose = new Set([id]);
-
-    state.tabs.forEach((tab) => {
-      if (tab.parentFlowId === id) {
-        idsToClose.add(tab.id);
-      }
-    });
-
-    const newTabs = state.tabs.filter((t) => !idsToClose.has(t.id));
+    const newTabs = state.tabs.filter((t) => t.id !== id);
 
     let newActiveTabId = state.activeTabId;
 
-    if (idsToClose.has(state.activeTabId)) {
+    if (state.activeTabId === id) {
       newActiveTabId = newTabs.length > 0 ? newTabs[newTabs.length - 1].id : null;
     }
 
-    let newMonitoringTablesByTab = state.monitoringTablesByTab;
-    const newNodeSettingsSqlPreview = { ...state.nodeSettingsSqlPreview };
-
-    idsToClose.forEach((tabId) => {
-      newMonitoringTablesByTab = withoutMonitoringState(newMonitoringTablesByTab, tabId);
-      delete newNodeSettingsSqlPreview[tabId];
-    });
+    // Preview keys are `<tab id>/<node id>`.
+    const newNodeSettingsSqlPreview = Object.fromEntries(
+      Object.entries(state.nodeSettingsSqlPreview).filter(([key]) => !key.startsWith(`${id}/`))
+    );
 
     return {
       tabs: newTabs,
       activeTabId: newActiveTabId,
-      monitoringTablesByTab: newMonitoringTablesByTab,
+      monitoringTablesByTab: withoutMonitoringState(state.monitoringTablesByTab, id),
       nodeSettingsSqlPreview: newNodeSettingsSqlPreview
     };
   }),
@@ -330,8 +294,8 @@ const useStore = create((set, get) => ({
 
   nodeSettingsSqlPreview: {},
 
-  setNodeSettingsSqlPreview: (tabId, patch) => set((state) => {
-    const current = state.nodeSettingsSqlPreview[tabId] || {
+  setNodeSettingsSqlPreview: (previewKey, patch) => set((state) => {
+    const current = state.nodeSettingsSqlPreview[previewKey] || {
       rows: [],
       open: false,
       loading: false,
@@ -341,7 +305,7 @@ const useStore = create((set, get) => ({
     return {
       nodeSettingsSqlPreview: {
         ...state.nodeSettingsSqlPreview,
-        [tabId]: {
+        [previewKey]: {
           ...current,
           ...patch
         }
