@@ -109,16 +109,6 @@ export default function PostgresTargetFields({
         </div>
 
         <div style={{ marginBottom: '20px' }}>
-          <label style={{ display: 'block', marginBottom: '8px' }}>Journal table name:<span class='obligatory-notice'> - Optional</span></label>
-          <input
-            type="text"
-            value={formData.journal_table || ''}
-            onChange={(e) => handleChange('journal_table', e.target.value)}
-            style={inputStyle}
-          />
-        </div>
-
-        <div style={{ marginBottom: '20px' }}>
           <label style={{ display: 'block', marginBottom: '8px' }}>Target table name:</label>
           <TableInput
             label="Target table name"
@@ -158,6 +148,16 @@ export default function PostgresTargetFields({
             type="text"
             value={formData.add_info || ''}
             onChange={(e) => handleChange('add_info', e.target.value)}
+            style={inputStyle}
+          />
+        </div>
+
+        <div style={{ marginBottom: '20px' }}>
+          <label style={{ display: 'block', marginBottom: '8px' }}>Journal table name:<span class='obligatory-notice'> - Optional</span></label>
+          <input
+            type="text"
+            value={formData.journal_table || ''}
+            onChange={(e) => handleChange('journal_table', e.target.value)}
             style={inputStyle}
           />
         </div>

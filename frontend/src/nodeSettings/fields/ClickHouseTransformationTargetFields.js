@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { ClickHouseTableInput } from './DbObjectInput';
 
 const inputStyle = {
   width: '600px',
@@ -13,7 +14,8 @@ export default function ClickHouseTransformationTargetFields({
   formData,
   handleChange,
   handleLoadTargetColumns,
-  loadingTargetColumns = false
+  loadingTargetColumns = false,
+  apiUrl
 }) {
   useEffect(() => {
     if (formData.recalculate_target_delta_boundaries == null) {
@@ -29,11 +31,13 @@ export default function ClickHouseTransformationTargetFields({
 
       <div style={{ marginBottom: '20px' }}>
         <label style={{ display: 'block', marginBottom: '8px' }}>Target table name:</label>
-        <input
-          type="text"
+        <ClickHouseTableInput
+          label="Target table name"
           value={formData.target_table || ''}
-          onChange={(e) => handleChange('target_table', e.target.value)}
-          style={inputStyle}
+          onChange={(value) => handleChange('target_table', value)}
+          apiUrl={apiUrl}
+          connectionId={formData.connection_id}
+          inputStyle={inputStyle}
         />
       </div>
 

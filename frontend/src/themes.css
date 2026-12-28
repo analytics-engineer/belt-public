@@ -693,15 +693,16 @@ body[data-theme="grey"] .belt-sidebar {
 }
 
 /* Поле с выпадающим списком из источника. */
+/* Повторяет стрелку обычного select, чтобы поля рядом выглядели одинаково. */
 .belt-combobox-arrow {
   position: absolute;
   top: 50%;
-  right: 11px;
-  width: 6px;
+  right: 6px;
+  width: 8px;
   height: 6px;
-  border: solid var(--text);
-  border-width: 0 2px 2px 0;
-  transform: translateY(-70%) rotate(45deg);
+  margin-top: -2.5px;
+  background: var(--text);
+  clip-path: polygon(0 0.7px, 0.7px 0, 4px 3.3px, 7.3px 0, 8px 0.7px, 8px 1.2px, 4px 5.5px, 0 1.2px);
   pointer-events: none;
 }
 

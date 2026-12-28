@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { SchemaInput, TableInput } from './DbObjectInput';
 
 const inputStyle = {
   width: '100%',
@@ -21,7 +22,8 @@ export default function PostgresTransformationTargetFields({
   formData,
   handleChange,
   handleLoadTargetColumns,
-  loadingTargetColumns
+  loadingTargetColumns,
+  apiUrl
 }) {
   useEffect(() => {
     if (!formData.schema_name) {
@@ -49,31 +51,26 @@ export default function PostgresTransformationTargetFields({
       <div>
         <div style={{ marginBottom: '20px' }}>
           <label style={{ display: 'block', marginBottom: '8px' }}>Target schema name:</label>
-          <input
-            type="text"
+          <SchemaInput
+            label="Target schema name"
             value={formData.schema_name || 'public'}
-            onChange={(e) => handleChange('schema_name', e.target.value)}
-            style={inputStyle}
-          />
-        </div>
-
-        <div style={{ marginBottom: '20px' }}>
-          <label style={{ display: 'block', marginBottom: '8px' }}>Journal table name:<span class='obligatory-notice'> - Optional</span></label>
-          <input
-            type="text"
-            value={formData.journal_table || ''}
-            onChange={(e) => handleChange('journal_table', e.target.value)}
-            style={inputStyle}
+            onChange={(value) => handleChange('schema_name', value)}
+            apiUrl={apiUrl}
+            connectionId={formData.connection_id}
+            inputStyle={inputStyle}
           />
         </div>
 
         <div style={{ marginBottom: '20px' }}>
           <label style={{ display: 'block', marginBottom: '8px' }}>Target table name:</label>
-          <input
-            type="text"
+          <TableInput
+            label="Target table name"
             value={formData.target_table || ''}
-            onChange={(e) => handleChange('target_table', e.target.value)}
-            style={inputStyle}
+            onChange={(value) => handleChange('target_table', value)}
+            apiUrl={apiUrl}
+            connectionId={formData.connection_id}
+            schemaName={formData.schema_name || 'public'}
+            inputStyle={inputStyle}
           />
         </div>
 
@@ -131,6 +128,16 @@ export default function PostgresTransformationTargetFields({
             type="text"
             value={formData.add_info || ''}
             onChange={(e) => handleChange('add_info', e.target.value)}
+            style={inputStyle}
+          />
+        </div>
+
+        <div style={{ marginBottom: '20px' }}>
+          <label style={{ display: 'block', marginBottom: '8px' }}>Journal table name:<span class='obligatory-notice'> - Optional</span></label>
+          <input
+            type="text"
+            value={formData.journal_table || ''}
+            onChange={(e) => handleChange('journal_table', e.target.value)}
             style={inputStyle}
           />
         </div>

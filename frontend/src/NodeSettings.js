@@ -772,6 +772,7 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
               handleChange={handleChange}
               handleLoadTargetColumns={handleLoadTargetColumns}
               loadingTargetColumns={loadingTargetColumns}
+              apiUrl={getApiUrl()}
             />
           )}
           {isClickHouseTarget && (
@@ -780,6 +781,7 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
               handleChange={handleChange}
               handleLoadTargetColumns={handleLoadTargetColumns}
               loadingTargetColumns={loadingTargetColumns}
+              apiUrl={getApiUrl()}
             />
           )}
         </>
@@ -881,6 +883,7 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
             <ClickHouseTargetFields
               formData={formData}
               handleChange={handleChange}
+              apiUrl={getApiUrl()}
               showColumns={false}
             />
           )}

@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { ClickHouseTableInput } from './DbObjectInput';
 
 const inputStyle = {
   width: '100%',
@@ -35,6 +36,7 @@ function TextField({ label, value, onChange, placeholder }) {
 export default function ClickHouseTargetFields({
   formData,
   handleChange,
+  apiUrl,
   showColumns = false
 }) {
   useEffect(() => {
@@ -55,11 +57,17 @@ export default function ClickHouseTargetFields({
           ClickHouse database is taken from connection config: dbname/database.
         </div>
 
-        <TextField
-          label="Target table name:"
-          value={formData.target_table}
-          onChange={(value) => handleChange('target_table', value)}
-        />
+        <div style={{ marginBottom: '20px' }}>
+          <label style={{ display: 'block', marginBottom: '8px' }}>Target table name:</label>
+          <ClickHouseTableInput
+            label="Target table name"
+            value={formData.target_table || ''}
+            onChange={(value) => handleChange('target_table', value)}
+            apiUrl={apiUrl}
+            connectionId={formData.connection_id}
+            inputStyle={inputStyle}
+          />
+        </div>
 
         {showColumns && (
           <TextField
