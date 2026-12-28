@@ -63,6 +63,9 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
   const [loadingFileColumns, setLoadingFileColumns] = useState(false);
 
   // Results of the target tests preview: one entry per "-- @test" query.
+  // The tests editor stays folded until there are tests or the user opens it.
+  const hasTests = Boolean(String(formData.tests || '').trim());
+  const [testsVisible, setTestsVisible] = useState(hasTests);
   const [testsPreview, setTestsPreview] = useState({ open: false, loading: false, error: '', results: [] });
 
   useEffect(() => {
@@ -902,7 +905,16 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
         </>
       )}
 
-      {isTargetWithTests && (
+      {isTargetWithTests && !testsVisible && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+          <label>{t(locale, 'common.targetTests')}<span className="obligatory-notice"> - Optional</span></label>
+          <button type="button" className="belt-action" onClick={() => setTestsVisible(true)}>
+            {t(locale, hasTests ? 'common.viewTests' : 'common.addTests')}
+          </button>
+        </div>
+      )}
+
+      {isTargetWithTests && testsVisible && (
         <div style={{ marginBottom: '20px' }}>
           <SqlEditor
             value={formData.tests || ''}
@@ -910,15 +922,20 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
             connectionType={connectionType}
             label={<>{t(locale, 'common.targetTests')}<span className="obligatory-notice"> - Optional</span></>}
             headerActions={(
-              <button
-                type="button"
-                onClick={handleTestTargetSql}
-                disabled={testsPreview.loading}
-                className="belt-action"
-              >
-                <TopbarIcon icon="run" size={16} />
-                {testsPreview.loading ? t(locale, 'common.sqlExecuting') : t(locale, 'common.sqlTest')}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleTestTargetSql}
+                  disabled={testsPreview.loading}
+                  className="belt-action"
+                >
+                  <TopbarIcon icon="run" size={16} />
+                  {testsPreview.loading ? t(locale, 'common.sqlExecuting') : t(locale, 'common.sqlTest')}
+                </button>
+                <button type="button" className="belt-action" onClick={() => setTestsVisible(false)}>
+                  {t(locale, 'common.hideTests')}
+                </button>
+              </>
             )}
           />
           <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace', whiteSpace: 'pre-wrap' }}>
