@@ -603,7 +603,7 @@ body[data-theme="grey"] .belt-sidebar {
 
 .belt-node-card[aria-pressed="true"] {
   border-color: var(--text);
-  box-shadow: 0 0 0 1px var(--text);
+  box-shadow: 0 0 0 2px var(--text);
 }
 
 .belt-node-card:focus-visible {

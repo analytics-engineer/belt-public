@@ -99,6 +99,18 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
     updateNodeInFlow(flowTab.id, nodeId, { [field]: value });
   };
 
+  const handleConnectionChange = (connectionId) => {
+    const patch = { connection_id: connectionId };
+    const connection = getSelectedConnection(connections, connectionId);
+
+    // ClickHouse has no schema field: a schema left from Postgres would be used as the database.
+    if (normalizeConnectionType(connection?.connection_type) === 'clickhouse') {
+      patch.schema_name = '';
+    }
+
+    updateNodeInFlow(flowTab.id, nodeId, patch);
+  };
+
   const handleUploadFiles = async () => {
     setUploadingFiles(true);
 
@@ -675,7 +687,7 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
           <label style={{ display: 'block', marginBottom: '8px' }}>Connection:</label>
           <select
             value={formData.connection_id || ''}
-            onChange={(e) => handleChange('connection_id', e.target.value)}
+            onChange={(e) => handleConnectionChange(e.target.value)}
             style={{
               width: '100%',
               padding: '8px',
