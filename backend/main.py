@@ -56,7 +56,10 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.append(str(PROJECT_ROOT))
 
 from myetl.parser.meta_db import load_connection_config, clear_stop_request
-from backend.table_metadata import InspectTableRequest, inspect_table, postgres_connection_params, create_table
+from backend.table_metadata import (
+    InspectTableRequest, inspect_table, postgres_connection_params, create_table,
+    list_postgres_schemas, list_postgres_tables, list_clickhouse_tables,
+)
 
 print("PROJECT_ROOT =", PROJECT_ROOT)
 print("ENV_PATH =", ENV_PATH)
@@ -3074,6 +3077,45 @@ def inspect_connection_table(conn_id: int, payload: InspectTableRequest):
     except Exception:
         # Driver errors can include connection secrets; do not expose them to clients.
         raise HTTPException(status_code=500, detail="Cant read table structure") from None
+
+
+def read_connection_catalog(conn_id: int, readers: dict):
+    """Calls the reader for the connection type; readers take the connection config."""
+    try:
+        conn_config = load_connection_config(conn_id)
+    except ValueError:
+        raise HTTPException(404, "Connection not found") from None
+
+    reader = readers.get(str(conn_config.get("connection_type") or "").strip().lower())
+    if not reader:
+        raise HTTPException(400, "Not supported for this connection type")
+
+    try:
+        return reader(conn_config)
+    except HTTPException:
+        raise
+    except Exception:
+        # Driver errors can include connection details; do not expose them to clients.
+        raise HTTPException(502, "Could not read the database") from None
+
+
+@app.get("/connections/{conn_id}/schemas", dependencies=[Depends(require_reader)])
+def get_connection_schemas(conn_id: int):
+    return read_connection_catalog(conn_id, {"postgres": list_postgres_schemas})
+
+
+@app.get("/connections/{conn_id}/tables", dependencies=[Depends(require_reader)])
+def get_connection_tables(conn_id: int, schema_name: Optional[str] = None):
+    def postgres_tables(config):
+        if not schema_name:
+            raise HTTPException(400, "schema_name is required for PostgreSQL")
+        return list_postgres_tables(config, schema_name)
+
+    # ClickHouse database is taken from the connection.
+    return read_connection_catalog(conn_id, {
+        "postgres": postgres_tables,
+        "clickhouse": list_clickhouse_tables,
+    })
 
 
 @app.post("/connections/{conn_id}/columns", dependencies=[Depends(require_reader)])

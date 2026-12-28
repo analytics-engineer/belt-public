@@ -28,6 +28,54 @@ def postgres_connection_params(config):
     return params
 
 
+def _query_postgres_catalog(config, query, values=None):
+    params = {"connect_timeout": 10, **postgres_connection_params(config)}
+    with closing(psycopg2.connect(**params)) as conn:
+        conn.set_session(readonly=True)
+        with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SET LOCAL statement_timeout = 15000")
+            cur.execute(query, values)
+            return [dict(row) for row in cur.fetchall()]
+
+
+def list_postgres_schemas(config):
+    """User schemas the connection may use, without system ones."""
+    rows = _query_postgres_catalog(config, r"""
+        SELECT nspname AS name
+        FROM pg_catalog.pg_namespace
+        WHERE nspname NOT LIKE 'pg\_%' AND nspname <> 'information_schema'
+          AND pg_catalog.has_schema_privilege(oid, 'USAGE')
+        ORDER BY nspname
+    """)
+    return [row["name"] for row in rows]
+
+
+def list_postgres_tables(config, schema_name):
+    """Tables and views of the schema."""
+    return _query_postgres_catalog(config, """
+        SELECT c.relname AS name,
+               CASE WHEN c.relkind IN ('v', 'm') THEN 'view' ELSE 'table' END AS type
+        FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = %s AND c.relkind IN ('r', 'p', 'f', 'v', 'm')
+        ORDER BY c.relname
+    """, (schema_name,))
+
+
+def list_clickhouse_tables(config):
+    """Tables and views of the database set in the connection."""
+    database = config.get("database") or config.get("dbname") or "default"
+    with closing(get_clickhouse_client(config)) as client:
+        # .inner* tables are storage of materialized views.
+        result = client.query("""
+            SELECT name, if(endsWith(engine, 'View'), 'view', 'table') AS type
+            FROM system.tables
+            WHERE database = {database:String} AND NOT is_temporary AND NOT startsWith(name, '.inner')
+            ORDER BY name
+        """, parameters={"database": database}, settings={"max_execution_time": 15})
+        return [{"name": name, "type": kind} for name, kind in result.result_rows]
+
+
 def _result(engine, catalog, schema, table, table_type):
     return dict(connection_type=engine, catalog_name=catalog, schema_name=schema,
                 table_name=table, table_type=table_type, columns=[],

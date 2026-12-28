@@ -1,4 +1,5 @@
 import React from 'react';
+import { ClickHouseTableInput } from './DbObjectInput';
 
 const inputStyle = {
   width: '600px',
@@ -19,7 +20,8 @@ const selectStyle = {
 
 export default function ClickHouseTransformationSourceFields({
   formData,
-  handleChange
+  handleChange,
+  apiUrl
 }) {
   return (
     <div style={{ width: '600px' }}>
@@ -29,11 +31,13 @@ export default function ClickHouseTransformationSourceFields({
 
       <div style={{ marginBottom: '20px' }}>
         <label style={{ display: 'block', marginBottom: '8px' }}>Source table name:</label>
-        <input
-          type="text"
+        <ClickHouseTableInput
+          label="Source table name"
           value={formData.table_name || ''}
-          onChange={(e) => handleChange('table_name', e.target.value)}
-          style={inputStyle}
+          onChange={(value) => handleChange('table_name', value)}
+          apiUrl={apiUrl}
+          connectionId={formData.connection_id}
+          inputStyle={inputStyle}
         />
       </div>
 

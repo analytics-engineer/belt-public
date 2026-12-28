@@ -1,4 +1,5 @@
 import React from 'react';
+import { SchemaInput, TableInput } from './DbObjectInput';
 
 const inputStyle = {
   width: '100%',
@@ -33,6 +34,7 @@ export default function PostgresSourceFields({
   handleChange,
   handleLoadColumns,
   loadingColumns,
+  apiUrl,
   TIMEZONES
 }) {
   const deltaColumnType = formData.delta_column_type || 'timestamp';
@@ -93,21 +95,26 @@ export default function PostgresSourceFields({
       <div>
         <div style={{ marginBottom: '20px' }}>
           <label style={{ display: 'block', marginBottom: '8px' }}>Source schema name:</label>
-          <input
-            type="text"
+          <SchemaInput
+            label="Source schema name"
             value={formData.schema_name || ''}
-            onChange={(e) => handleChange('schema_name', e.target.value)}
-            style={inputStyle}
+            onChange={(value) => handleChange('schema_name', value)}
+            apiUrl={apiUrl}
+            connectionId={formData.connection_id}
+            inputStyle={inputStyle}
           />
         </div>
 
         <div style={{ marginBottom: '20px' }}>
           <label style={{ display: 'block', marginBottom: '8px' }}>Source table name:</label>
-          <input
-            type="text"
+          <TableInput
+            label="Source table name"
             value={formData.table_name || ''}
-            onChange={(e) => handleChange('table_name', e.target.value)}
-            style={inputStyle}
+            onChange={(value) => handleChange('table_name', value)}
+            apiUrl={apiUrl}
+            connectionId={formData.connection_id}
+            schemaName={formData.schema_name}
+            inputStyle={inputStyle}
           />
         </div>
 

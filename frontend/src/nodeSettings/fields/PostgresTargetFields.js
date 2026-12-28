@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { SchemaInput, TableInput } from './DbObjectInput';
 
 const inputStyle = {
   width: '100%',
@@ -77,6 +78,7 @@ export default function PostgresTargetFields({
   handleChange,
   handleLoadTargetColumns,
   loadingTargetColumns,
+  apiUrl,
   showColumns = false,
   showPostgresOptions = false
 }) {
@@ -94,11 +96,17 @@ export default function PostgresTargetFields({
       alignItems: 'start'
     }}>
       <div>
-        <TextField
-          label="Target schema name:"
-          value={formData.schema_name}
-          onChange={(value) => handleChange('schema_name', value)}
-        />
+        <div style={{ marginBottom: '20px' }}>
+          <label style={{ display: 'block', marginBottom: '8px' }}>Target schema name:</label>
+          <SchemaInput
+            label="Target schema name"
+            value={formData.schema_name || ''}
+            onChange={(value) => handleChange('schema_name', value)}
+            apiUrl={apiUrl}
+            connectionId={formData.connection_id}
+            inputStyle={inputStyle}
+          />
+        </div>
 
         <div style={{ marginBottom: '20px' }}>
           <label style={{ display: 'block', marginBottom: '8px' }}>Journal table name:<span class='obligatory-notice'> - Optional</span></label>
@@ -110,11 +118,18 @@ export default function PostgresTargetFields({
           />
         </div>
 
-        <TextField
-          label="Target table name:"
-          value={formData.target_table}
-          onChange={(value) => handleChange('target_table', value)}
-        />
+        <div style={{ marginBottom: '20px' }}>
+          <label style={{ display: 'block', marginBottom: '8px' }}>Target table name:</label>
+          <TableInput
+            label="Target table name"
+            value={formData.target_table || ''}
+            onChange={(value) => handleChange('target_table', value)}
+            apiUrl={apiUrl}
+            connectionId={formData.connection_id}
+            schemaName={formData.schema_name}
+            inputStyle={inputStyle}
+          />
+        </div>
 
         {showColumns && (
           <ColumnsField

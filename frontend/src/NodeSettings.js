@@ -698,12 +698,14 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
             <PostgresTransformationSourceFields
               formData={formData}
               handleChange={handleChange}
+              apiUrl={getApiUrl()}
             />
           )}
           {isClickHouseSource && (
             <ClickHouseTransformationSourceFields
               formData={formData}
               handleChange={handleChange}
+              apiUrl={getApiUrl()}
             />
           )}
         </>
@@ -791,6 +793,7 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
               handleChange={handleChange}
               handleLoadColumns={handleLoadColumns}
               loadingColumns={loadingColumns}
+              apiUrl={getApiUrl()}
               TIMEZONES={TIMEZONES}
             />
           )}
@@ -868,6 +871,7 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
               handleChange={handleChange}
               handleLoadTargetColumns={handleLoadTargetColumns}
               loadingTargetColumns={loadingTargetColumns}
+              apiUrl={getApiUrl()}
               showColumns={false}
               showPostgresOptions={false}
             />

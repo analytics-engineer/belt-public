@@ -691,3 +691,58 @@ body[data-theme="grey"] .belt-sidebar {
   border-left: 8px solid #bbb;
   border-right: 0;
 }
+
+/* Поле с выпадающим списком из источника. */
+.belt-combobox-arrow {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  width: 6px;
+  height: 6px;
+  border: solid var(--text);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.belt-combobox-list {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  background: var(--dropdown-bg);
+  border: 1px solid var(--border-strong);
+  border-top: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+}
+
+.belt-combobox-option {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 8px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.belt-combobox-option[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.belt-combobox-option:hover,
+.belt-combobox-option-active {
+  background: var(--border-soft);
+}
+
+.belt-combobox-type,
+.belt-combobox-status {
+  color: var(--text-muted);
+}
+
+.belt-combobox-status {
+  padding: 7px 8px;
+}
