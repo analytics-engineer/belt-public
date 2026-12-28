@@ -51,12 +51,12 @@ export default function FlowWorkspace({ activeTab, connections, onSave, onRun })
           borderRadius: '5px',
           border: '1px solid var(--border)'
         }}>
-          <button type="button" onClick={onSave} className="belt-action">
+          <button type="button" onClick={onSave} className="belt-action belt-action-primary">
             <TopbarIcon icon="save" size={16} />
             {t(locale, 'common.save')}
           </button>
           <div style={{ width: '1px', background: 'var(--border-strong)', margin: '0 5px' }}></div>
-          <button type="button" onClick={onRun} className="belt-action belt-action-run">
+          <button type="button" onClick={onRun} className="belt-action belt-action-success">
             <TopbarIcon icon="run" size={16} />
             {t(locale, 'common.run')}
           </button>

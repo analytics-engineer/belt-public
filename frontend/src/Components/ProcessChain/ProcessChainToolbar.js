@@ -87,7 +87,7 @@ export default function ProcessChainToolbar({
 
                     <div style={{ width: '1px', background: 'var(--border-strong)', margin: '0 5px' }}></div>
 
-                    <button onClick={saveFlow} className="belt-action">
+                    <button onClick={saveFlow} className="belt-action belt-action-primary">
                         <TopbarIcon icon="save" size={16} />
                         {t(locale, 'common.save')}
                     </button>
@@ -96,7 +96,7 @@ export default function ProcessChainToolbar({
 
                     <button
                         onClick={runFlow}
-                        className="belt-action belt-action-run"
+                        className="belt-action belt-action-success"
                     >
                         <TopbarIcon icon="run" size={16} />
                         {t(locale, 'common.run')}

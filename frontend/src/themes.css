@@ -199,6 +199,12 @@ body[data-theme="grey"] {
   filter: brightness(1.12);
 }
 
+.belt-action-success {
+  background: var(--success);
+  border-color: var(--success);
+  color: #fff;
+}
+
 .belt-action-small {
   height: 28px;
   padding: 0 10px;
@@ -211,14 +217,18 @@ body[data-theme="grey"] {
   border-radius: 50%;
 }
 
-.belt-action-run svg {
-  color: var(--success);
-  fill: currentColor;
-}
-
 /* Панель над схемой: фон панели серый, поэтому подложка при наведении темнее обычной. */
 .belt-canvas-toolbar .belt-action:hover:not(:disabled) {
   background: var(--border);
+}
+
+.belt-canvas-toolbar .belt-action-primary:hover:not(:disabled) {
+  background: var(--primary);
+}
+
+.belt-canvas-toolbar .belt-action-success:hover:not(:disabled) {
+  background: var(--success);
+  filter: brightness(1.12);
 }
 
 .belt-action-danger {
