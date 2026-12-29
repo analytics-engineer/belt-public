@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import UniversalTable from './UniversalTable';
 import useStore from './store';
+import useTableView from './useTableView';
 import { t } from './i18n';
 import { confirmDialog, notify } from './Components/Feedback';
 import { TopbarIcon } from './TopbarButton';
@@ -23,6 +24,9 @@ export default function OperationsTab({ API_URL }) {
   const detailsRequest = useStore((state) => state.operationsDetailsRequest);
   const setOperationsDetailsRequest = useStore((state) => state.setOperationsDetailsRequest);
   const clearOperationsDetailsRequest = useStore((state) => state.clearOperationsDetailsRequest);
+
+  const requestsView = useTableView(API_URL, 'operations_requests');
+  const detailsView = useTableView(API_URL, 'operations_request_details');
 
   const [selectedConnectionId, setSelectedConnectionId] = useState(
     operationsData?.connectionId ? String(operationsData.connectionId) : ''
@@ -342,6 +346,11 @@ export default function OperationsTab({ API_URL }) {
           pageLimit={operationsData.limit || PAGE_LIMIT}
           pageOffset={operationsData.offset || 0}
           onPageChange={handleRequestsPageChange}
+          columnViewKey={requestsView.key}
+          columnViewExternal={requestsView.view}
+          onColumnViewChange={requestsView.onChange}
+          columnViewSaveFailed={requestsView.saveFailed}
+          alwaysShowColumnMenu={true}
         />
       ) : (
         <div>Select connection and object, then press Load requests</div>
@@ -381,6 +390,11 @@ export default function OperationsTab({ API_URL }) {
           <UniversalTable
             key={detailsRequest.request_id}
             endpointUrl={`${API_URL}/operations/request_detailed?connection_id=${encodeURIComponent(operationsData.connectionId)}&target=${encodeURIComponent(operationsData.target)}&request_id=${encodeURIComponent(detailsRequest.request_id)}`}
+            columnViewKey={detailsView.key}
+            columnViewExternal={detailsView.view}
+            onColumnViewChange={detailsView.onChange}
+            columnViewSaveFailed={detailsView.saveFailed}
+            alwaysShowColumnMenu={true}
           />
         </div>
       )}

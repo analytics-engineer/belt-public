@@ -75,7 +75,8 @@ const UniversalTable = ({
   columnViewKey = '',
   columnViewExternal,
   onColumnViewChange,
-  columnViewSaveFailed = false
+  columnViewSaveFailed = false,
+  alwaysShowColumnMenu = false
 }) => {
   const [rowData, setRowData] = useState([]);
   const [columnDefs, setColumnDefs] = useState([]);
@@ -611,7 +612,7 @@ const UniversalTable = ({
 
   const hasToolbarButtons = Boolean(onBack || onOpenRow || onOpenRow2 || onRefreshTable);
   // Tables without a toolbar get the menu once a column is dragged out, so it can be brought back.
-  const showColumnMenu = columnKeys.length > 0 && (hasToolbarButtons || hasHiddenColumns);
+  const showColumnMenu = columnKeys.length > 0 && (alwaysShowColumnMenu || hasToolbarButtons || hasHiddenColumns);
 
   const showPagingPanel = isServerMode || isExternalPagingMode;
 

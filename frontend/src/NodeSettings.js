@@ -20,6 +20,31 @@ import SqlEditor from './nodeSettings/fields/SqlEditor';
 import UniversalTable from './UniversalTable';
 import { TopbarIcon } from './TopbarButton';
 
+const GroupHeader = ({ open, onToggle, children }) => (
+  <button
+    type="button"
+    onClick={onToggle}
+    aria-expanded={open}
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: '8px',
+      width: '100%',
+      padding: '8px 0',
+      marginBottom: '15px',
+      border: 'none',
+      borderBottom: '1px solid var(--border)',
+      background: 'transparent',
+      color: 'var(--text)',
+      font: 'inherit',
+      cursor: 'pointer'
+    }}
+  >
+    <TopbarIcon icon={open ? 'chevronDown' : 'chevronRight'} size={14} />
+    <span>{children}</span>
+  </button>
+);
+
 const NodeSettings = ({ flowTab, nodeId, connections }) => {
   const {
     updateNodeInFlow,
@@ -66,6 +91,8 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
   // The tests editor stays folded until there are tests or the user opens it.
   const hasTests = Boolean(String(formData.tests || '').trim());
   const [testsVisible, setTestsVisible] = useState(hasTests);
+  const [settingsOpen, setSettingsOpen] = useState(true);
+  const [sourceSqlVisible, setSourceSqlVisible] = useState(Boolean(String(formData.source_sql || '').trim()));
   const [testsPreview, setTestsPreview] = useState({ open: false, loading: false, error: '', results: [] });
 
   useEffect(() => {
@@ -220,22 +247,36 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
     }
   };
 
-  const handlePreviewSql = async () => {
-    updateSqlPreview({ rows: [], error: '', open: true, loading: false });
+  const handlePreviewSql = () => runSqlPreview({
+    connectionId: transformOutputNode?.data?.connection_id,
+    dialect: transformSqlDialect,
+    sql: formData.sql,
+    noConnectionError: 'Для transformation не выбрано целевое подключение'
+  });
 
-    const connectionId = transformOutputNode?.data?.connection_id;
+  const handlePreviewSourceSql = () => runSqlPreview({
+    connectionId: formData.connection_id,
+    dialect: connectionType,
+    sql: formData.source_sql,
+    noConnectionError: 'Не выбрано подключение источника'
+  });
+
+  const runSqlPreview = async ({ connectionId, dialect, sql, noConnectionError }) => {
+    // The result block changes only when the answer is in, so the page doesn't jump while waiting.
+    const showResult = (rows, error = '') => updateSqlPreview({ rows, error, open: true });
+
     if (!connectionId) {
-      updateSqlPreview({ error: 'Для transformation не выбрано целевое подключение' });
+      showResult([], noConnectionError);
       return;
     }
 
-    if (transformSqlDialect !== 'postgres') {
-      updateSqlPreview({ error: 'SQL preview с pre-hook пока поддерживается только для PostgreSQL' });
+    if (dialect !== 'postgres') {
+      showResult([], 'SQL preview с pre-hook пока поддерживается только для PostgreSQL');
       return;
     }
 
-    if (!String(formData.sql || '').trim()) {
-      updateSqlPreview({ error: 'SQL-запрос пуст' });
+    if (!String(sql || '').trim()) {
+      showResult([], 'SQL-запрос пуст');
       return;
     }
 
@@ -247,8 +288,8 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           connection_id: Number(connectionId),
-          connection_type: transformSqlDialect,
-          sql: formData.sql
+          connection_type: dialect,
+          sql
         })
       });
       const result = await response.json();
@@ -257,9 +298,9 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
         throw new Error(result.detail || `HTTP ${response.status}`);
       }
 
-      updateSqlPreview({ rows: Array.isArray(result.rows) ? result.rows : [] });
+      showResult(Array.isArray(result.rows) ? result.rows : []);
     } catch (error) {
-      updateSqlPreview({ rows: [], error: error.message || 'Ошибка выполнения SQL preview' });
+      showResult([], error.message || 'Ошибка выполнения SQL preview');
     } finally {
       updateSqlPreview({ loading: false });
     }
@@ -532,6 +573,10 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
   const isClickHouseTarget = isOutputNode && connectionType === 'clickhouse';
   const isClickHouseSource = isInputNode && connectionType === 'clickhouse';
 
+  // Only this source has a SQL section.
+  const isSqlSource = isPostgresSource && flowTab?.flow_type === 'integration';
+  const hasSettingsGroup = isOutputNode || isSqlSource;
+
   const isTargetWithTests =
     (isPostgresTarget || isClickHouseTarget) &&
     ['integration', 'transformation'].includes(flowTab?.flow_type);
@@ -626,25 +671,42 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
     }
   };
 
-  const getFlowTypeName = (type) => {
-    const names = {
-      integration: 'Integration',
-      transformation: 'Transformation',
-      process_chain: 'Process Chain',
-      'process-chain': 'Process Chain',
-      chain: 'Process Chain'
-    };
-
-    if (!type) return '';
-
-    return names[type] || type.charAt(0).toUpperCase() + type.slice(1);
-  };
-
-  const activeFlowTypeName = getFlowTypeName(
-    flowTab?.flow_type || flowTab?.type
+  const sqlPreviewPanel = sqlPreviewOpen && (
+    <div style={{ marginTop: '15px', border: '1px solid var(--border)', padding: '10px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+        <span>{t(locale, 'common.sqlResult')}</span>
+        <button
+          type="button"
+          onClick={() => {
+            updateSqlPreview({ open: false, rows: [], error: '', loading: false });
+          }}
+          aria-label={t(locale, 'common.closeSqlResult')}
+          title={t(locale, 'common.close')}
+          style={{
+            border: 'none',
+            background: 'transparent',
+            color: 'var(--text)',
+            fontSize: '20px',
+            cursor: 'pointer',
+            lineHeight: 1
+          }}
+        >
+          ×
+        </button>
+      </div>
+      {sqlPreviewError && (
+        <div style={{ color: 'var(--danger, #ff6b6b)', marginBottom: '10px', whiteSpace: 'pre-wrap' }}>
+          {sqlPreviewError}
+        </div>
+      )}
+      {!sqlPreviewError && (
+        <UniversalTable
+          externalRows={sqlPreviewRows}
+          externalLoading={sqlPreviewLoading}
+        />
+      )}
+    </div>
   );
-
-
 
   return (
     <div style={{ position: 'relative', padding: '15px', width: '100%', height: '100%', maxWidth: 'none', boxSizing: 'border-box', overflowY: 'auto', color: 'var(--text)' }}>
@@ -683,8 +745,14 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
         </div>
       )}
 
-      <div style={{ margin: '0 0 15px' }}> <span style={{ fontWeight: '600' }}>{activeFlowTypeName}: </span> {flowTab?.title} <span>➜</span> {node.data.label}</div>
+      {hasSettingsGroup && (
+        <GroupHeader open={settingsOpen} onToggle={() => setSettingsOpen((open) => !open)}>
+          {t(locale, 'common.nodeSettings')}
+        </GroupHeader>
+      )}
 
+      {/* Hidden, not unmounted: the target fields fill in their defaults on mount. */}
+      <div style={{ display: hasSettingsGroup && !settingsOpen ? 'none' : 'block' }}>
       {showConnection && (
         <div style={{ marginBottom: '20px', width: '600px' }}>
           <label style={{ display: 'block', marginBottom: '8px' }}>Connection:</label>
@@ -738,42 +806,7 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
             <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace' }}>
               {`Use condition {where_cond_source} for every batch. For example: SELECT * FROM public.sales WHERE {where_cond_source}`}
             </span>
-            {sqlPreviewOpen && (
-              <div style={{ marginTop: '15px', border: '1px solid var(--border)', padding: '10px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <span>{t(locale, 'common.sqlResult')}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateSqlPreview({ open: false, rows: [], error: '', loading: false });
-                    }}
-                    aria-label={t(locale, 'common.closeSqlResult')}
-                    title={t(locale, 'common.close')}
-                    style={{
-                      border: 'none',
-                      background: 'transparent',
-                      color: 'var(--text)',
-                      fontSize: '20px',
-                      cursor: 'pointer',
-                      lineHeight: 1
-                    }}
-                  >
-                    ×
-                  </button>
-                </div>
-                {sqlPreviewError && (
-                  <div style={{ color: 'var(--danger, #ff6b6b)', marginBottom: '10px', whiteSpace: 'pre-wrap' }}>
-                    {sqlPreviewError}
-                  </div>
-                )}
-                {!sqlPreviewError && (
-                  <UniversalTable
-                    externalRows={sqlPreviewRows}
-                    externalLoading={sqlPreviewLoading}
-                  />
-                )}
-              </div>
-            )}
+            {sqlPreviewPanel}
           </div>
         </>
       )
@@ -905,13 +938,43 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
         </>
       )}
 
-      {isTargetWithTests && !testsVisible && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-          <label>{t(locale, 'common.targetTests')}<span className="obligatory-notice"> - Optional</span></label>
-          <button type="button" className="belt-action" onClick={() => setTestsVisible(true)}>
-            {t(locale, hasTests ? 'common.viewTests' : 'common.addTests')}
-          </button>
+      </div>
+
+      {isSqlSource && (
+        <GroupHeader open={sourceSqlVisible} onToggle={() => setSourceSqlVisible((open) => !open)}>
+          SQL<span className="obligatory-notice"> - Optional</span>
+        </GroupHeader>
+      )}
+
+      {isSqlSource && sourceSqlVisible && (
+        <div style={{ marginBottom: '20px' }}>
+          <SqlEditor
+            value={formData.source_sql || ''}
+            onChange={(value) => handleChange('source_sql', value)}
+            connectionType={connectionType}
+            headerActions={(
+              <button
+                type="button"
+                onClick={handlePreviewSourceSql}
+                disabled={sqlPreviewLoading}
+                className="belt-action"
+              >
+                <TopbarIcon icon="run" size={16} />
+                {sqlPreviewLoading ? t(locale, 'common.sqlExecuting') : t(locale, 'common.sqlTest')}
+              </button>
+            )}
+          />
+          <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+            {'Optional custom SELECT for source. Use {where_cond_source} for delta condition. For example: SELECT col1, col2, updated_at FROM public.source_table WHERE {where_cond_source}'}
+          </span>
+          {sqlPreviewPanel}
         </div>
+      )}
+
+      {isTargetWithTests && (
+        <GroupHeader open={testsVisible} onToggle={() => setTestsVisible((open) => !open)}>
+          {t(locale, 'common.targetTests')}<span className="obligatory-notice"> - Optional</span>
+        </GroupHeader>
       )}
 
       {isTargetWithTests && testsVisible && (
@@ -920,22 +983,16 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
             value={formData.tests || ''}
             onChange={(value) => handleChange('tests', value)}
             connectionType={connectionType}
-            label={<>{t(locale, 'common.targetTests')}<span className="obligatory-notice"> - Optional</span></>}
             headerActions={(
-              <>
-                <button
-                  type="button"
-                  onClick={handleTestTargetSql}
-                  disabled={testsPreview.loading}
-                  className="belt-action"
-                >
-                  <TopbarIcon icon="run" size={16} />
-                  {testsPreview.loading ? t(locale, 'common.sqlExecuting') : t(locale, 'common.sqlTest')}
-                </button>
-                <button type="button" className="belt-action" onClick={() => setTestsVisible(false)}>
-                  {t(locale, 'common.hideTests')}
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={handleTestTargetSql}
+                disabled={testsPreview.loading}
+                className="belt-action"
+              >
+                <TopbarIcon icon="run" size={16} />
+                {testsPreview.loading ? t(locale, 'common.sqlExecuting') : t(locale, 'common.sqlTest')}
+              </button>
             )}
           />
           <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace', whiteSpace: 'pre-wrap' }}>

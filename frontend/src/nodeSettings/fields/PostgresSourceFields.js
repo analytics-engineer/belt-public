@@ -18,17 +18,6 @@ const selectStyle = {
   border: '1px solid var(--border-strong)'
 };
 
-const textareaStyle = {
-  width: '100%',
-  padding: '8px',
-  boxSizing: 'border-box',
-  background: 'var(--editor-bg)',
-  color: 'var(--text-code)',
-  border: '1px solid var(--border-strong)',
-  fontFamily: 'monospace',
-  resize: 'vertical'
-};
-
 export default function PostgresSourceFields({
   formData,
   handleChange,
@@ -152,23 +141,6 @@ export default function PostgresSourceFields({
             onChange={(e) => handleChange('columns', e.target.value)}
             style={inputStyle}
           />
-        </div>
-
-        <div style={{ marginBottom: '20px' }}>
-          <label style={{ display: 'block', marginBottom: '8px' }}>
-            Source SQL: <span class='obligatory-notice'> - Optional</span>
-          </label>
-          <textarea
-            rows="16"
-            value={formData.source_sql || ''}
-            onChange={(e) => handleChange('source_sql', e.target.value)}
-            placeholder={`SELECT col1, col2, updated_at
-  FROM public.source_table WHERE {where_cond_source}`}
-            style={textareaStyle}
-          />
-          <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
-            Optional custom SELECT for source. Use {'{where_cond_source}'} for delta condition.
-          </span>
         </div>
       </div>
 
