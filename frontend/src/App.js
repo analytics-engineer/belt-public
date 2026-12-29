@@ -344,7 +344,7 @@ export default function App() {
             label: 'Source Node',
             sql: '',
             connection_id: '',
-            mode: ''
+            mode: 'full'
           },
           position: { x: 150, y: 150 },
           sourcePosition: 'right',
