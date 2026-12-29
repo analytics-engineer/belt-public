@@ -302,6 +302,13 @@ def run_transformation(parsed_flow):
         for request_id, batch_id, batch_column, batch_from, batch_to, to_inclusive in batches:
             t_start = now()
             target_delta_column = (target_data.get("target_delta_column") or "").strip() or batch_column
+            # The field is empty and the target has no source date column: nothing to measure.
+            no_target_delta = (
+                recalculate
+                and not (target_data.get("target_delta_column") or "").strip()
+                and target_delta_column not in business_cols
+            )
+            batch_staging = None if no_target_delta else staging_table
 
             where_cond_source = build_ch_where_cond(
                 request_id=request_id,
@@ -327,7 +334,9 @@ def run_transformation(parsed_flow):
                 "target_connection_type": parsed_flow.get("target_connection_type"),
             }
 
-            if to_inclusive:
+            if no_target_delta:
+                del meta_info["watermarks"]
+            elif to_inclusive:
                 meta_info["watermarks"]["to_inclusive"] = True
 
             user_message = target_data.get("add_info")
@@ -339,10 +348,10 @@ def run_transformation(parsed_flow):
             user_select_sql = user_sql.format(where_cond_source=where_cond_source)
 
             try:
-                if staging_table and target_delta_column not in business_cols:
+                if batch_staging and target_delta_column not in business_cols:
                     raise ValueError("Target delta column must be present in Columns")
                 insert_sql = f"""
-                    INSERT INTO {quote_table(staging_table or target_table)} ({insert_cols_sql})
+                    INSERT INTO {quote_table(batch_staging or target_table)} ({insert_cols_sql})
                     SELECT
                         {select_cols_sql},
                         {ch_datetime_value(request_id)} AS tech_request_id,
@@ -358,7 +367,7 @@ def run_transformation(parsed_flow):
                     tech_request_id = {ch_datetime_value(request_id)}
                     AND tech_batch_id = {int(batch_id)}
                 """
-                if staging_table:
+                if batch_staging:
                     delta_col_sql = quote_ident(target_delta_column)
                     result = ch_client.query(f"""
                         SELECT count(), minOrNull({delta_col_sql}), maxOrNull({delta_col_sql})

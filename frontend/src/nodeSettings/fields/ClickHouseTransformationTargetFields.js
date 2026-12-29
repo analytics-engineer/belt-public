@@ -19,7 +19,7 @@ export default function ClickHouseTransformationTargetFields({
 }) {
   useEffect(() => {
     if (formData.recalculate_target_delta_boundaries == null) {
-      handleChange('recalculate_target_delta_boundaries', 'false');
+      handleChange('recalculate_target_delta_boundaries', 'true');
     }
   }, [formData.recalculate_target_delta_boundaries, handleChange]);
 

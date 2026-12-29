@@ -600,6 +600,12 @@ def run_transformation(parsed_flow):
 
         for request_id, batch_id, batch_column, batch_from, batch_to, to_inclusive in batches:
             target_delta_column = (target_data.get("target_delta_column") or "").strip() or batch_column
+            # The field is empty and the target has no source date column: nothing to measure.
+            no_target_delta = (
+                recalculate
+                and not (target_data.get("target_delta_column") or "").strip()
+                and target_delta_column not in [c.strip().replace('"', "") for c in columns]
+            )
             # Input windows exclude the end; measured MIN/MAX include it.
             upper_op = "<=" if to_inclusive else "<"
             if batch_from is not None and batch_to is not None and batch_column:
@@ -625,6 +631,12 @@ def run_transformation(parsed_flow):
                     AND tech_batch_id = {batch_id}
                 """
 
+            if no_target_delta:
+                where_cond_target = f"""
+                    WHERE tech_request_id = '{request_id}'
+                    AND tech_batch_id = {batch_id}
+                """
+
             meta_info = {
                 "watermarks": {
                     "column": target_delta_column if batch_from and batch_to else None,
@@ -640,7 +652,9 @@ def run_transformation(parsed_flow):
                 "target_connection_type": parsed_flow.get("target_connection_type"),
             }
 
-            if to_inclusive:
+            if no_target_delta:
+                del meta_info["watermarks"]
+            elif to_inclusive:
                 meta_info["watermarks"]["to_inclusive"] = True
 
             user_message = target_data.get("add_info")
@@ -667,7 +681,7 @@ def run_transformation(parsed_flow):
                 where_cond_target=where_cond_target,
                 main_journal_conn=journal_conn,
                 main_journal_table=JOURNAL_TABLE,
-                staging_table=staging_table,
+                staging_table=None if no_target_delta else staging_table,
                 target_delta_column=target_delta_column,
             )
 

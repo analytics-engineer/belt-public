@@ -2369,6 +2369,7 @@ def build_watermark_conditions(add_info: dict):
             "column": watermarks["column"],
             "from": watermarks["from"],
             "to": watermarks["to"],
+            "to_inclusive": watermarks.get("to_inclusive"),
         })
 
     # вариант 2: несколько диапазонов, если позже положишь массив в JSON
@@ -2378,6 +2379,7 @@ def build_watermark_conditions(add_info: dict):
                 "column": item["column"],
                 "from": item["from"],
                 "to": item["to"],
+                "to_inclusive": item.get("to_inclusive"),
             })
 
     return conditions
@@ -2404,15 +2406,18 @@ def delete_selected_from_target(target_conn, target: str, journal_rows):
 
             for condition in build_watermark_conditions(row.get("add_info") or {}):
                 col_name = str(condition["column"]).replace('"', '').strip()
+                # Same rule as when loading: measured boundaries include the end.
+                upper_op = sql.SQL("<=" if condition["to_inclusive"] else "<")
 
                 delete_sql += sql.SQL("""
                   and (
-                    ({} >= %s and {} < %s)
+                    ({} >= %s and {} {} %s)
                     or {} is null
                     )
                 """).format(
                     sql.Identifier(col_name),
                     sql.Identifier(col_name),
+                    upper_op,
                     sql.Identifier(col_name)
                 )
 

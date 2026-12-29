@@ -93,11 +93,13 @@ def build_clickhouse_delete_conditions(row: dict):
 
     if column and value_from and value_to:
         column_name = str(column).replace("`", "").replace('"', "").strip()
+        # Same rule as when loading: measured boundaries include the end.
+        upper_op = "<=" if watermarks.get("to_inclusive") else "<"
 
         conditions.append(
             "("
             f"{ch_quote_ident(column_name)} >= {ch_datetime_value(value_from)} "
-            f"AND {ch_quote_ident(column_name)} < {ch_datetime_value(value_to)}"
+            f"AND {ch_quote_ident(column_name)} {upper_op} {ch_datetime_value(value_to)}"
             ")"
         )
 
