@@ -1,3 +1,5 @@
+import math
+
 import clickhouse_connect
 
 
@@ -28,6 +30,32 @@ def test_clickhouse_connection(config: dict):
 
     finally:
         client.close()
+
+def preview_clickhouse_sql(conn_config: dict, user_sql: str, max_rows: int):
+    client = get_clickhouse_client(conn_config)
+
+    try:
+        select_sql = user_sql.strip().rstrip(";").strip()
+        # ClickHouse has no rollback, so the query runs read-only.
+        result = client.query(
+            f"SELECT * FROM (\n{select_sql}\n) AS sql_preview LIMIT {int(max_rows)}",
+            settings={"readonly": 2, "max_execution_time": 60},
+        )
+
+        rows = [
+            {
+                # JSON has no NaN and Infinity.
+                name: str(value) if isinstance(value, float) and not math.isfinite(value) else value
+                for name, value in row.items()
+            }
+            for row in result.named_results()
+        ]
+
+        return {"rows": rows, "columns": list(result.column_names)}
+
+    finally:
+        client.close()
+
 
 def ch_quote_ident(name: str):
     return "`" + str(name).replace("`", "") + "`"

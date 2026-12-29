@@ -23,6 +23,7 @@ from backend.operations_clickhouse import (
     delete_selected_from_clickhouse,
     truncate_clickhouse_target,
     test_clickhouse_connection,
+    preview_clickhouse_sql,
 )
 from backend.secret_crypto import decrypt_secret, encrypt_secret_value
 
@@ -584,15 +585,23 @@ def split_preview_sql(user_sql: str):
 
 @app.post("/transformation/preview-sql", dependencies=[Depends(require_developer)])
 def preview_transformation_sql(payload: TransformationSqlPreviewPayload):
-    if payload.connection_type != "postgres":
+    if payload.connection_type not in ("postgres", "clickhouse"):
         raise HTTPException(
             status_code=400,
-            detail="SQL preview с pre-hook поддерживается только для PostgreSQL"
+            detail="Тест SQL поддерживается только для PostgreSQL и ClickHouse"
         )
 
     user_sql = (payload.sql or "").strip()
     if not user_sql:
         raise HTTPException(status_code=400, detail="SQL-запрос пуст")
+
+    if payload.connection_type == "clickhouse":
+        try:
+            return preview_clickhouse_sql(
+                load_connection_config(payload.connection_id), user_sql, SQL_PREVIEW_MAX_ROWS
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Ошибка выполнения SQL preview: {exc}")
 
     try:
         pre_hook_sql, select_sql = split_preview_sql(user_sql)

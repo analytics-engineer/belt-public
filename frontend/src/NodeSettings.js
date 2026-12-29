@@ -20,6 +20,8 @@ import SqlEditor from './nodeSettings/fields/SqlEditor';
 import UniversalTable from './UniversalTable';
 import { TopbarIcon } from './TopbarButton';
 
+const SQL_TEST_TYPES = ['postgres', 'clickhouse'];
+
 const GroupHeader = ({ open, onToggle, children }) => (
   <button
     type="button"
@@ -270,8 +272,8 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
       return;
     }
 
-    if (dialect !== 'postgres') {
-      showResult([], 'SQL preview с pre-hook пока поддерживается только для PostgreSQL');
+    if (!SQL_TEST_TYPES.includes(dialect)) {
+      showResult([], 'Тест SQL поддерживается только для PostgreSQL и ClickHouse');
       return;
     }
 
@@ -326,8 +328,8 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
       return;
     }
 
-    if (connectionType !== 'postgres') {
-      setTestsPreview((prev) => ({ ...prev, error: 'Тест SQL пока поддерживается только для PostgreSQL' }));
+    if (!SQL_TEST_TYPES.includes(connectionType)) {
+      setTestsPreview((prev) => ({ ...prev, error: 'Тест SQL поддерживается только для PostgreSQL и ClickHouse' }));
       return;
     }
 
