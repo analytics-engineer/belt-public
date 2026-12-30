@@ -57,6 +57,9 @@ def add_journal_dual(local_conn, local_journal_table, main_conn, main_journal_ta
                     start_at, end_at, status, source_request_id, request_id,
                     batch_id, rows_count, text_error)
 
+def quote_column(name):
+    return '"' + str(name).replace('"', '""') + '"'
+
 def execute_ddl(conn, sql):
     try:
         with conn.cursor() as c:
@@ -170,7 +173,7 @@ def extract_to_pg(mode, trg_conn, source_table, target_table, buf, columns,
     if not buf:
         return
 
-    all_cols = ",".join(f'"{c}"' for c in columns + ["tech_request_id", "tech_batch_id"])
+    all_cols = ",".join(quote_column(c) for c in columns + ["tech_request_id", "tech_batch_id"])
 
     with trg_conn.cursor() as c:
         try:

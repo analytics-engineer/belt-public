@@ -43,11 +43,32 @@ export const notify = {
 export const confirmDialog = ({ title, message, confirmText, danger = false }) =>
   openDialog({ type: 'confirm', title, message, confirmText, danger });
 
+// Resolves to the trimmed text, or null on Cancel or Esc.
+export const promptDialog = ({ title, message, defaultValue = '', confirmText }) =>
+  openDialog({ type: 'prompt', title, message, defaultValue, confirmText });
+
+// Stays open until close(); Cancel or Esc closes it and calls onCancel.
+export function openProgress({ title, message, onCancel }) {
+  const id = nextId++;
+  useFeedback.setState((s) => ({
+    dialogs: [...s.dialogs, { type: 'progress', id, title, message, percent: 0, resolve: onCancel }]
+  }));
+
+  return {
+    update: (percent) => useFeedback.setState((s) => ({
+      dialogs: s.dialogs.map((d) => (d.id === id ? { ...d, percent } : d))
+    })),
+    close: () => useFeedback.setState((s) => ({ dialogs: s.dialogs.filter((d) => d.id !== id) }))
+  };
+}
+
 const ICON_PATHS = {
   success: 'M4 8.5l2.7 2.7L12 5.5',
   warning: 'M8 4v5M8 11.5v.5',
   error: 'M5 5l6 6M11 5l-6 6',
-  confirm: 'M6 6.2a2 2 0 1 1 2.8 1.9c-.5.3-.8.6-.8 1.4M8 11.7v.3'
+  confirm: 'M6 6.2a2 2 0 1 1 2.8 1.9c-.5.3-.8.6-.8 1.4M8 11.7v.3',
+  prompt: 'M4.5 11.5l.5-2 5-5 1.5 1.5-5 5z',
+  progress: 'M8 11.5v-7M5 7.5l3-3 3 3'
 };
 
 function FeedbackIcon({ type }) {
@@ -64,18 +85,24 @@ function FeedbackDialog({ dialog }) {
   const dialogRef = useRef(null);
   const focusRef = useRef(null);
   const [copied, setCopied] = useState(false);
-  const isConfirm = dialog.type === 'confirm';
+  const [text, setText] = useState(dialog.defaultValue || '');
+  const isPrompt = dialog.type === 'prompt';
+  const isProgress = dialog.type === 'progress';
+  const isConfirm = dialog.type === 'confirm' || isPrompt;
 
   useEffect(() => {
     if (!dialogRef.current.open) dialogRef.current.showModal();
     focusRef.current?.focus();
+    focusRef.current?.select?.();
   }, []);
 
   const close = (value) => dialogRef.current.close(value);
 
   // Runs for buttons and for Esc.
   const handleClose = () => {
-    dialog.resolve(dialogRef.current.returnValue === 'confirm');
+    const confirmed = dialogRef.current.returnValue === 'confirm';
+    if (isPrompt) dialog.resolve(confirmed ? text.trim() : null);
+    else dialog.resolve(confirmed);
     useFeedback.setState((s) => ({ dialogs: s.dialogs.filter((d) => d.id !== dialog.id) }));
   };
 
@@ -104,6 +131,28 @@ function FeedbackDialog({ dialog }) {
 
       <div className="belt-feedback-body">
         <p id="belt-feedback-message">{dialog.message}</p>
+        {isPrompt && (
+          <input
+            type="text"
+            ref={focusRef}
+            className="belt-feedback-input"
+            aria-labelledby="belt-feedback-message"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing && text.trim()) {
+                e.preventDefault();
+                close('confirm');
+              }
+            }}
+          />
+        )}
+        {isProgress && (
+          <div className="belt-feedback-progress">
+            <progress max="100" value={dialog.percent} aria-labelledby="belt-feedback-title" />
+            <span>{dialog.percent}%</span>
+          </div>
+        )}
         {dialog.details && (
           <details>
             <summary>{t(locale, 'common.details')}</summary>
@@ -121,7 +170,8 @@ function FeedbackDialog({ dialog }) {
         {isConfirm && (
           <button
             type="button"
-            ref={dialog.danger ? null : focusRef}
+            ref={dialog.danger || isPrompt ? null : focusRef}
+            disabled={isPrompt && !text.trim()}
             className={`belt-feedback-button ${dialog.danger ? 'is-danger' : 'is-primary'}`}
             onClick={() => close('confirm')}
           >
@@ -135,7 +185,7 @@ function FeedbackDialog({ dialog }) {
           className="belt-feedback-button"
           onClick={() => close('')}
         >
-          {t(locale, isConfirm ? 'common.cancel' : 'common.close')}
+          {t(locale, isConfirm || isProgress ? 'common.cancel' : 'common.close')}
         </button>
       </footer>
     </dialog>

@@ -757,3 +757,35 @@ body[data-theme="grey"] .belt-sidebar {
 .belt-combobox-status {
   padding: 7px 8px;
 }
+
+.belt-columns-button {
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 28px 8px 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.belt-columns-button:disabled {
+  color: var(--text-muted, var(--text));
+  cursor: default;
+}
+
+.belt-columns-option {
+  justify-content: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.belt-columns-option .belt-combobox-type { margin-left: auto; }
+.belt-columns-all { border-bottom: 1px solid var(--border); }
+
+.belt-columns-error {
+  margin-top: 6px;
+  color: var(--danger);
+  font-size: 14px;
+}

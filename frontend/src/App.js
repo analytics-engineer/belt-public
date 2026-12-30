@@ -12,11 +12,13 @@ import axios from 'axios';
 import useStore from './store';
 import Tabs from './Tabs';
 import { t } from './i18n';
-import { confirmDialog, notify } from './Components/Feedback';
+import { confirmDialog, notify, promptDialog } from './Components/Feedback';
 import StartScreen from './Components/StartScreen/StartScreen';
 import FlowWorkspace from './Components/Flow/FlowWorkspace';
 import MonitoringTab from './Components/Monitoring/MonitoringTab';
 import LineageTab from './LineageTab';
+import { uploadNodeFiles } from './nodeSettings/stageUpload';
+import { getSelectedConnection, isConnectionType } from './nodeSettings/connectionTypes';
 import { getConnectionConfigTemplate } from './src/connectionConfigTemplates';
 import ProcessChainWorkspace from './Components/ProcessChain/ProcessChainWorkspace';
 import SettingsModal from './Components/Settings/SettingsModal';
@@ -185,6 +187,25 @@ export default function App() {
   const onNodeSettingsOpen = (event, node) => setChainSettingsNodeId(node.id);
 
   const saveFlow = async () => {
+    // Picked files are uploaded only when the user asks for it: here or by the Upload button.
+    const { pendingFilesByNode } = useStore.getState();
+    const nodesToUpload = nodes.filter((node) =>
+      pendingFilesByNode[`${activeTab?.id}/${node.id}`]?.length
+      && isConnectionType(getSelectedConnection(connections, node.data?.connection_id), 'file'));
+
+    if (nodesToUpload.length) {
+      const confirmed = await confirmDialog({
+        title: t(locale, 'common.uploadBeforeSaveTitle'),
+        message: t(locale, 'common.uploadBeforeSaveHint'),
+        confirmText: t(locale, 'common.upload')
+      });
+      if (!confirmed) return;
+
+      for (const node of nodesToUpload) {
+        if (!await uploadNodeFiles({ apiUrl: API_URL, tabId: activeTab.id, nodeId: node.id })) return;
+      }
+    }
+
     const isProcessChain = activeTab?.flow_type === 'process_chain';
 
     const endpoint = isProcessChain ? 'process-chains' : 'flows';
@@ -195,15 +216,19 @@ export default function App() {
     let name = activeTab?.name;
 
     if (!isExistingObject) {
-      name = prompt(
-        isProcessChain ? "Введите название process chain:" : "Введите название новой модели:",
-        isProcessChain ? "New Process Chain" : "New Flow"
-      );
+      name = await promptDialog({
+        title: t(locale, isProcessChain ? 'common.chainNameTitle' : 'common.flowNameTitle'),
+        message: t(locale, 'common.objectName'),
+        defaultValue: isProcessChain ? 'New Process Chain' : 'New Flow',
+        confirmText: t(locale, 'common.save')
+      });
 
       if (!name) return;
     }
 
-    const cleanNodes = nodes.map(({ selected, ...node }) => node);
+    // From the store: the upload above writes stage_id to the nodes.
+    const currentTab = useStore.getState().tabs.find((tab) => tab.id === activeTab.id);
+    const cleanNodes = (currentTab?.data?.nodes || []).map(({ selected, ...node }) => node);
 
     const objectData = {
       ...activeTab.data,

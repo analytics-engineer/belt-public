@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { SchemaInput, TableInput } from './DbObjectInput';
+import CreateTableField from './CreateTableField';
 
 const inputStyle = {
   width: '100%',
@@ -74,11 +75,13 @@ function ColumnsField({ formData, handleChange, handleLoadTargetColumns, loading
 }
 
 export default function PostgresTargetFields({
+  connectionField,
   formData,
   handleChange,
   handleLoadTargetColumns,
   loadingTargetColumns,
   apiUrl,
+  showCreateTable = false,
   showColumns = false,
   showPostgresOptions = false
 }) {
@@ -88,83 +91,92 @@ export default function PostgresTargetFields({
     }
   }, [formData.truncate_table_before_load, handleChange]);
 
+  // Connection, schema and table, then the optional fields.
+  const leftRows = 3 + (showCreateTable ? 1 : 0) + (showColumns ? 1 : 0);
+
   return (
+    // Filled by columns, so the fields of both columns share the same rows:
+    // where to load on the left, how to load on the right.
     <div style={{
       display: 'grid',
-      gridTemplateColumns: showPostgresOptions ? '600px 600px' : '600px',
-      gap: '40px',
+      gridAutoFlow: 'column',
+      gridTemplateRows: `repeat(${leftRows}, auto)`,
+      gridAutoColumns: '600px',
+      columnGap: '40px',
       alignItems: 'start'
     }}>
-      <div>
-        <div style={{ marginBottom: '20px' }}>
-          <label style={{ display: 'block', marginBottom: '8px' }}>Target schema name:</label>
-          <SchemaInput
-            label="Target schema name"
-            value={formData.schema_name || ''}
-            onChange={(value) => handleChange('schema_name', value)}
-            apiUrl={apiUrl}
-            connectionId={formData.connection_id}
-            inputStyle={inputStyle}
-          />
-        </div>
+      {connectionField}
 
-        <div style={{ marginBottom: '20px' }}>
-          <label style={{ display: 'block', marginBottom: '8px' }}>Target table name:</label>
-          <TableInput
-            label="Target table name"
-            value={formData.target_table || ''}
-            onChange={(value) => handleChange('target_table', value)}
-            apiUrl={apiUrl}
-            connectionId={formData.connection_id}
-            schemaName={formData.schema_name}
-            inputStyle={inputStyle}
-          />
-        </div>
+      <div style={{ marginBottom: '20px' }}>
+        <label style={{ display: 'block', marginBottom: '8px' }}>Target schema name:</label>
+        <SchemaInput
+          label="Target schema name"
+          value={formData.schema_name || ''}
+          onChange={(value) => handleChange('schema_name', value)}
+          apiUrl={apiUrl}
+          connectionId={formData.connection_id}
+          inputStyle={inputStyle}
+        />
+      </div>
 
-        {showColumns && (
-          <ColumnsField
-            formData={formData}
-            handleChange={handleChange}
-            handleLoadTargetColumns={handleLoadTargetColumns}
-            loadingTargetColumns={loadingTargetColumns}
-          />
-        )}
+      <div style={{ marginBottom: '20px' }}>
+        <label style={{ display: 'block', marginBottom: '8px' }}>Target table name:</label>
+        <TableInput
+          label="Target table name"
+          value={formData.target_table || ''}
+          onChange={(value) => handleChange('target_table', value)}
+          apiUrl={apiUrl}
+          connectionId={formData.connection_id}
+          schemaName={formData.schema_name}
+          inputStyle={inputStyle}
+        />
+      </div>
 
-        <div style={{ marginBottom: '20px' }}>
-          <label style={{ display: 'block', marginBottom: '8px' }}>Truncate table before load:</label>
-          <select
-            value={formData.truncate_table_before_load || 'false'}
-            onChange={(e) => handleChange('truncate_table_before_load', e.target.value)}
-            style={selectStyle}
-          >
-            <option value="true">True</option>
-            <option value="false">False</option>
-          </select>
-        </div>
+      {showCreateTable && <CreateTableField formData={formData} handleChange={handleChange} selectStyle={selectStyle} />}
 
-        <div style={{ marginBottom: '20px' }}>
-          <label style={{ display: 'block', marginBottom: '8px' }}>Additional info(text, json):<span class='obligatory-notice'> - Optional</span></label>
-          <input
-            type="text"
-            value={formData.add_info || ''}
-            onChange={(e) => handleChange('add_info', e.target.value)}
-            style={inputStyle}
-          />
-        </div>
+      {showColumns && (
+        <ColumnsField
+          formData={formData}
+          handleChange={handleChange}
+          handleLoadTargetColumns={handleLoadTargetColumns}
+          loadingTargetColumns={loadingTargetColumns}
+        />
+      )}
 
-        <div style={{ marginBottom: '20px' }}>
-          <label style={{ display: 'block', marginBottom: '8px' }}>Journal table name:<span class='obligatory-notice'> - Optional</span></label>
-          <input
-            type="text"
-            value={formData.journal_table || ''}
-            onChange={(e) => handleChange('journal_table', e.target.value)}
-            style={inputStyle}
-          />
-        </div>
+      <div style={{ marginBottom: '20px' }}>
+        <label style={{ display: 'block', marginBottom: '8px' }}>Truncate table before load:</label>
+        <select
+          value={formData.truncate_table_before_load || 'false'}
+          onChange={(e) => handleChange('truncate_table_before_load', e.target.value)}
+          style={selectStyle}
+        >
+          <option value="true">True</option>
+          <option value="false">False</option>
+        </select>
+      </div>
+
+      <div style={{ marginBottom: '20px' }}>
+        <label style={{ display: 'block', marginBottom: '8px' }}>Additional info(text, json):<span class='obligatory-notice'> - Optional</span></label>
+        <input
+          type="text"
+          value={formData.add_info || ''}
+          onChange={(e) => handleChange('add_info', e.target.value)}
+          style={inputStyle}
+        />
+      </div>
+
+      <div style={{ marginBottom: '20px' }}>
+        <label style={{ display: 'block', marginBottom: '8px' }}>Journal table name:<span class='obligatory-notice'> - Optional</span></label>
+        <input
+          type="text"
+          value={formData.journal_table || ''}
+          onChange={(e) => handleChange('journal_table', e.target.value)}
+          style={inputStyle}
+        />
       </div>
 
       {showPostgresOptions && (
-        <div>
+        <div style={{ gridColumn: 3, gridRow: '1 / -1' }}>
           <TextField
             label="Postgres version:"
             value={formData.pg_version}

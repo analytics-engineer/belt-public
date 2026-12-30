@@ -1,3 +1,4 @@
+import re
 from uuid import uuid4
 import psycopg2
 import pytz
@@ -449,6 +450,38 @@ def extract_batch(parsed_flow, batch, source_resource, target_resource,
             main_journal_conn=journal_conn,
             main_journal_table=JOURNAL_TABLE,
         )
+
+
+def create_target_table(parsed_flow, target_resource):
+    """Создаёт таблицу с текстовыми колонками источника, если её ещё нет."""
+    target_data = parsed_flow["target_data"]
+    schema_name = target_data["schema_name"].strip()
+    table_name = target_data["target_table"].strip()
+
+    # Загрузка пишет имя таблицы в SQL без кавычек, поэтому и создаём без кавычек
+    for name in (schema_name, table_name):
+        if not re.fullmatch(r"[^\W\d]\w*", name):
+            raise ValueError(f"Нельзя создать таблицу, недопустимое имя: {name}")
+
+    target_table = f"{schema_name}.{table_name}"
+
+    with target_resource.cursor() as c:
+        c.execute("SELECT to_regclass(%s) IS NOT NULL", (target_table,))
+        exists = c.fetchone()[0]
+    target_resource.commit()
+
+    if exists:
+        return
+
+    columns = parse_columns(parsed_flow["source_data"].get("columns", ""))
+    definitions = [f"{pg.quote_column(name)} text" for name in columns]
+    definitions += ["tech_request_id timestamptz", "tech_batch_id integer"]
+
+    pg.execute_ddl(
+        target_resource,
+        f"CREATE TABLE IF NOT EXISTS {target_table} ({', '.join(definitions)})",
+    )
+    print(f"Created table {target_table}")
 
 
 def load_batch(parsed_flow, batch, target_resource, buf,

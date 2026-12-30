@@ -83,6 +83,12 @@ def run_integration_flow(parsed_flow):
         if target_type == "postgres" else None
     )
 
+    # Поле "Create table if not exists" в target есть только для файлового источника
+    create_target = (
+        source_type == "file"
+        and target_storage.parse_bool(target_data.get("create_table", "false"))
+    )
+
     source_resource = None
     target_resource = None
     buf = None
@@ -113,6 +119,11 @@ def run_integration_flow(parsed_flow):
 
             if buf:
                 try:
+                    # После чтения файла: если он не прочитался, пустая таблица не остаётся
+                    if create_target:
+                        target_storage.create_target_table(parsed_flow, target_resource)
+                        create_target = False
+
                     target_storage.load_batch(
                         parsed_flow=parsed_flow,
                         batch=batch,

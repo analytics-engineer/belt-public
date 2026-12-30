@@ -210,9 +210,14 @@ const useStore = create((set, get) => ({
       Object.entries(state.nodeSettingsSqlPreview).filter(([key]) => !key.startsWith(`${id}/`))
     );
 
+    const newPendingFilesByNode = Object.fromEntries(
+      Object.entries(state.pendingFilesByNode).filter(([key]) => !key.startsWith(`${id}/`))
+    );
+
     return {
       tabs: newTabs,
       activeTabId: newActiveTabId,
+      pendingFilesByNode: newPendingFilesByNode,
       monitoringTablesByTab: withoutMonitoringState(state.monitoringTablesByTab, id),
       nodeSettingsSqlPreview: newNodeSettingsSqlPreview
     };
@@ -222,7 +227,8 @@ const useStore = create((set, get) => ({
     tabs: [],
     activeTabId: null,
     monitoringTablesByTab: {},
-    nodeSettingsSqlPreview: {}
+    nodeSettingsSqlPreview: {},
+    pendingFilesByNode: {}
   }),
 
   replaceTab: (oldId, newTab) => set((state) => ({
@@ -296,6 +302,16 @@ const useStore = create((set, get) => ({
   setTableViewSaveFailed: (tableViewSaveFailed) => set({ tableViewSaveFailed }),
 
   monitoringTablesByTab: {},
+
+  // Files picked in file nodes and not uploaded yet, by `<tab id>/<node id>`.
+  pendingFilesByNode: {},
+
+  setPendingFiles: (key, files) => set((state) => {
+    const next = { ...state.pendingFilesByNode };
+    if (files.length) next[key] = files;
+    else delete next[key];
+    return { pendingFilesByNode: next };
+  }),
 
   nodeSettingsSqlPreview: {},
 

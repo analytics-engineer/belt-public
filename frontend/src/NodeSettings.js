@@ -1,16 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import useStore from './store';
 import { t } from './i18n';
 import { confirmDialog, notify } from './Components/Feedback';
 
 import {
   normalizeConnectionType,
-  getSelectedConnection
+  getSelectedConnection,
+  isConnectionType
 } from './nodeSettings/connectionTypes';
 import PostgresTargetFields from './nodeSettings/fields/PostgresTargetFields';
 import ClickHouseTargetFields from './nodeSettings/fields/ClickHouseTargetFields';
 import PostgresSourceFields from './nodeSettings/fields/PostgresSourceFields';
 import PythonSourceFields from './nodeSettings/fields/PythonSourceFields';
+import { uploadNodeFiles } from './nodeSettings/stageUpload';
+import { parseFileColumns } from './nodeSettings/fields/FileColumnsSelect';
 import FileSourceFields, { pickedRelativePath } from './nodeSettings/fields/FileSourceFields';
 import PostgresTransformationSourceFields from './nodeSettings/fields/PostgresTransformationSourceFields';
 import PostgresTransformationTargetFields from './nodeSettings/fields/PostgresTransformationTargetFields';
@@ -21,6 +24,8 @@ import UniversalTable from './UniversalTable';
 import { TopbarIcon } from './TopbarButton';
 
 const SQL_TEST_TYPES = ['postgres', 'clickhouse'];
+const NO_FILES = [];
+const CLOSED_PREVIEW = { open: false, loading: false, error: '', rows: [] };
 
 const GroupHeader = ({ open, onToggle, children }) => (
   <button
@@ -52,7 +57,9 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
     updateNodeInFlow,
     locale,
     nodeSettingsSqlPreview,
-    setNodeSettingsSqlPreview
+    setNodeSettingsSqlPreview,
+    pendingFilesByNode,
+    setPendingFiles: setNodePendingFiles
   } = useStore();
 
   const node = flowTab.data?.nodes?.find((n) => n.id === nodeId);
@@ -83,11 +90,29 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
   };
 
   // csv/excel source: files picked on the computer, uploaded to stage by the Upload button.
-  const [pendingFiles, setPendingFiles] = useState([]);
-  const [uploadingFiles, setUploadingFiles] = useState(false);
-  const [filePreview, setFilePreview] = useState({ open: false, loading: false, error: '', rows: [] });
+  // Kept in the store: Save checks them, and they survive switching between nodes.
+  const pendingFiles = pendingFilesByNode[previewKey] || NO_FILES;
+  const setPendingFiles = (files) => {
+    setNodePendingFiles(previewKey, files);
+    setFilePreview(CLOSED_PREVIEW);
+  };
+  const [filePreview, setFilePreview] = useState(CLOSED_PREVIEW);
+
+  // Only the checked columns, in the order of the file: what the flow will load.
+  const filePreviewRows = useMemo(() => {
+    const checked = new Set(parseFileColumns(formData.columns).map((name) => name.toLowerCase()));
+    const names = Object.keys(filePreview.rows[0] || {}).filter((name) => checked.has(name.trim().toLowerCase()));
+    if (!names.length) return [];
+    return filePreview.rows.map((row) => Object.fromEntries(names.map((name) => [name, row[name]])));
+  }, [filePreview.rows, formData.columns]);
+
+  const nothingChecked = filePreview.rows.length > 0 && !filePreviewRows.length;
+
+  // An open preview shows the previous sheet or range: its columns no longer match the list.
+  useEffect(() => {
+    setFilePreview(CLOSED_PREVIEW);
+  }, [formData.file_format, formData.sheet, formData.range, formData.delimiter, formData.encoding]);
   const [sheetOptions, setSheetOptions] = useState([]);
-  const [loadingFileColumns, setLoadingFileColumns] = useState(false);
 
   // Results of the target tests preview: one entry per "-- @test" query.
   // The tests editor stays folded until there are tests or the user opens it.
@@ -144,16 +169,8 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
   };
 
   const handleUploadFiles = async () => {
-    setUploadingFiles(true);
-
-    try {
-      updateNodeInFlow(flowTab.id, nodeId, await uploadPendingFiles());
-      setPendingFiles([]);
+    if (await uploadNodeFiles({ apiUrl: getApiUrl(), tabId: flowTab.id, nodeId })) {
       notify.success(t(locale, 'common.fileUploaded'));
-    } catch (e) {
-      notify.error(t(locale, 'common.fileUploadFailed'), e);
-    } finally {
-      setUploadingFiles(false);
     }
   };
 
@@ -161,24 +178,6 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
     return data;
-  };
-
-  // Uploads picked files to stage/<uuid>; returns node fields to store.
-  const uploadPendingFiles = async () => {
-    const fd = new FormData();
-    pendingFiles.forEach((file) => {
-      fd.append('files', file);
-      fd.append('paths', pickedRelativePath(file));
-    });
-
-    const result = await readJsonResponse(
-      await fetch(`${getApiUrl()}/stage/upload`, { method: 'POST', body: fd })
-    );
-
-    return {
-      stage_id: result.stage_id,
-      stage_folder: pendingFiles[0].webkitRelativePath?.split('/')[0] || pendingFiles[0].name
-    };
   };
 
   // Preview of the first file as the flow will read it: picked file (in memory) or stage.
@@ -220,32 +219,14 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
     throw new Error('Select folder or file');
   };
 
-  const applyPreviewResult = (result) => {
-    handleChange('columns', result.columns.join(', '));
-  };
-
   const handleFilePreview = async () => {
     setFilePreview({ open: true, loading: true, error: '', rows: [] });
 
     try {
       const result = await fetchFilePreview();
-      applyPreviewResult(result);
       setFilePreview({ open: true, loading: false, error: '', rows: result.rows });
     } catch (e) {
       setFilePreview({ open: true, loading: false, error: e.message, rows: [] });
-    }
-  };
-
-  const handleLoadFileColumns = async () => {
-    if (loadingFileColumns) return;
-    setLoadingFileColumns(true);
-
-    try {
-      applyPreviewResult(await fetchFilePreview());
-    } catch (e) {
-      notify.error(t(locale, 'common.columnsLoadFailed'), e);
-    } finally {
-      setLoadingFileColumns(false);
     }
   };
 
@@ -571,6 +552,9 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
   const isFileSource = isInputNode && connectionType === 'file';
   const fileFormat = formData.file_format || 'csv';
 
+  const flowInputNode = flowTab?.data?.nodes?.find((n) => n.type === 'input');
+  const isFileFlow = flowTab.flow_type === 'integration'
+    && isConnectionType(getSelectedConnection(connections, flowInputNode?.data?.connection_id), 'file');
   const isPostgresTarget = isOutputNode && connectionType === 'postgres';
   const isClickHouseTarget = isOutputNode && connectionType === 'clickhouse';
   const isClickHouseSource = isInputNode && connectionType === 'clickhouse';
@@ -710,6 +694,32 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
     </div>
   );
 
+  // These forms place the connection in their own two-column grid.
+  const connectionInFields = flowTab.flow_type === 'integration'
+    && (isFileSource || isPostgresTarget || isClickHouseTarget);
+
+  const connectionField = showConnection && (
+    <div style={{ marginBottom: '20px', width: '600px' }}>
+      <label style={{ display: 'block', marginBottom: '8px' }}>Connection:</label>
+      <select
+        value={formData.connection_id || ''}
+        onChange={(e) => handleConnectionChange(e.target.value)}
+        style={{
+          width: '100%',
+          padding: '8px',
+          background: 'var(--input-bg)',
+          color: 'var(--text)',
+          border: '1px solid var(--border-strong)'
+        }}
+      >
+        <option value="">Select connection...</option>
+        {connectionOptions.map((c) => (
+          <option key={c.id} value={c.id}>{c.name}</option>
+        ))}
+      </select>
+    </div>
+  );
+
   return (
     <div style={{ position: 'relative', padding: '15px', width: '100%', height: '100%', maxWidth: 'none', boxSizing: 'border-box', overflowY: 'auto', color: 'var(--text)' }}>
       {isFileSource && flowTab.flow_type === 'integration' && (
@@ -717,7 +727,7 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
           <button
             type="button"
             onClick={handleUploadFiles}
-            disabled={!pendingFiles.length || uploadingFiles}
+            disabled={!pendingFiles.length}
             className="belt-action belt-action-primary"
           >
             {t(locale, 'common.upload')}
@@ -755,27 +765,7 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
 
       {/* Hidden, not unmounted: the target fields fill in their defaults on mount. */}
       <div style={{ display: hasSettingsGroup && !settingsOpen ? 'none' : 'block' }}>
-      {showConnection && (
-        <div style={{ marginBottom: '20px', width: '600px' }}>
-          <label style={{ display: 'block', marginBottom: '8px' }}>Connection:</label>
-          <select
-            value={formData.connection_id || ''}
-            onChange={(e) => handleConnectionChange(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '8px',
-              background: 'var(--input-bg)',
-              color: 'var(--text)',
-              border: '1px solid var(--border-strong)'
-            }}
-          >
-            <option value="">Select connection...</option>
-            {connectionOptions.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-        </div>
-      )}
+      {!connectionInFields && connectionField}
 
       {flowTab.flow_type === 'transformation' && node?.type === 'input' && (
         <>
@@ -866,6 +856,7 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
 
           {isFileSource && (
             <FileSourceFields
+              connectionField={connectionField}
               formData={formData}
               handleChange={handleChange}
               fileFormat={fileFormat}
@@ -874,8 +865,7 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
               setPendingFiles={setPendingFiles}
               sheetOptions={sheetOptions}
               setSheetOptions={setSheetOptions}
-              handleLoadColumns={handleLoadFileColumns}
-              loadingColumns={loadingFileColumns}
+              fetchFilePreview={fetchFilePreview}
             />
           )}
 
@@ -885,7 +875,7 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
                 <span>Preview</span>
                 <button
                   type="button"
-                  onClick={() => setFilePreview({ open: false, loading: false, error: '', rows: [] })}
+                  onClick={() => setFilePreview(CLOSED_PREVIEW)}
                   title={t(locale, 'common.close')}
                   style={{
                     border: 'none',
@@ -904,9 +894,10 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
                   {filePreview.error}
                 </div>
               )}
-              {!filePreview.error && (
+              {!filePreview.error && nothingChecked && <div>{t(locale, 'common.columnsNoneSelected')}</div>}
+              {!filePreview.error && !nothingChecked && (
                 <UniversalTable
-                  externalRows={filePreview.rows}
+                  externalRows={filePreviewRows}
                   externalLoading={filePreview.loading}
                 />
               )}
@@ -919,11 +910,13 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
         <>
           {isPostgresTarget && (
             <PostgresTargetFields
+              connectionField={connectionField}
               formData={formData}
               handleChange={handleChange}
               handleLoadTargetColumns={handleLoadTargetColumns}
               loadingTargetColumns={loadingTargetColumns}
               apiUrl={getApiUrl()}
+              showCreateTable={isFileFlow}
               showColumns={false}
               showPostgresOptions={false}
             />
@@ -931,9 +924,11 @@ const NodeSettings = ({ flowTab, nodeId, connections }) => {
 
           {isClickHouseTarget && (
             <ClickHouseTargetFields
+              connectionField={connectionField}
               formData={formData}
               handleChange={handleChange}
               apiUrl={getApiUrl()}
+              showCreateTable={isFileFlow}
               showColumns={false}
             />
           )}

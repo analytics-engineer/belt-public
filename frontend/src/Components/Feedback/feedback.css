@@ -54,7 +54,9 @@
 .belt-feedback-icon.is-warning circle { fill: #f9a825; }
 .belt-feedback-icon.is-warning path { stroke: #111; }
 .belt-feedback-icon.is-error circle { fill: var(--danger); }
-.belt-feedback-icon.is-confirm circle { fill: var(--primary); }
+.belt-feedback-icon.is-confirm circle,
+.belt-feedback-icon.is-prompt circle,
+.belt-feedback-icon.is-progress circle { fill: var(--primary); }
 
 .belt-feedback-dialog {
   width: min(460px, calc(100vw - 32px));
@@ -152,4 +154,38 @@
 .belt-feedback-button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.belt-feedback-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.belt-feedback-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.belt-feedback-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.belt-feedback-progress progress {
+  flex: 1;
+  accent-color: var(--primary);
+}
+
+.belt-feedback-progress span {
+  min-width: 40px;
+  text-align: right;
 }

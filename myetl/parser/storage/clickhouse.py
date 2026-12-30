@@ -1,5 +1,7 @@
+import re
 from uuid import uuid4
 import clickhouse_connect
+from clickhouse_connect.driver.binding import quote_identifier
 
 from meta_db import load_connection_config, get_journal_conn, JOURNAL_TABLE, raise_if_stop_requested
 from myetl.pg.core import add_journal_dual
@@ -49,6 +51,28 @@ def open_target(parsed_flow):
         database=conn_config.get("database") or conn_config.get("dbname") or "default",
         secure=parse_bool(conn_config.get("secure", "false")),
     )
+
+
+def create_target_table(parsed_flow, target_resource):
+    """Создаёт таблицу с текстовыми колонками источника, если её ещё нет."""
+    target_table = parsed_flow["target_name"]
+
+    # Загрузка пишет имя таблицы в SQL без кавычек
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*", target_table):
+        raise ValueError(f"Нельзя создать таблицу, недопустимое имя: {target_table}")
+
+    if int(target_resource.command(f"EXISTS TABLE {quote_table(target_table)}")):
+        return
+
+    columns = parse_columns(parsed_flow["source_data"].get("columns", ""))
+    definitions = [f"{quote_identifier(name)} Nullable(String)" for name in columns]
+    definitions += ["tech_request_id DateTime64(3, 'UTC')", "tech_batch_id UInt32"]
+
+    target_resource.command(f"""
+        CREATE TABLE IF NOT EXISTS {quote_table(target_table)} ({', '.join(definitions)})
+        ENGINE = MergeTree ORDER BY (tech_request_id, tech_batch_id)
+    """)
+    print(f"Created table {target_table}")
 
 
 def load_batch(parsed_flow, batch, target_resource, buf,

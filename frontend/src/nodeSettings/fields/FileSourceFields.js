@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import useStore from '../../store';
 import { t } from '../../i18n';
 import { notify } from '../../Components/Feedback';
+import FileColumnsSelect, { parseFileColumns, sameColumns, serializeFileColumns } from './FileColumnsSelect';
+
+const RANGE_TYPING_DELAY_MS = 600;
 
 const inputStyle = {
   width: '100%',
@@ -15,7 +18,6 @@ const inputStyle = {
 const selectStyle = {
   width: '100%',
   padding: '8px',
-  marginBottom: '8px',
   background: 'var(--input-bg)',
   color: 'var(--text)',
   border: '1px solid var(--border-strong)'
@@ -34,6 +36,7 @@ export const pickedRelativePath = (file) =>
   file.webkitRelativePath ? file.webkitRelativePath.split('/').slice(1).join('/') : file.name;
 
 export default function FileSourceFields({
+  connectionField,
   formData,
   handleChange,
   fileFormat,
@@ -42,8 +45,7 @@ export default function FileSourceFields({
   setPendingFiles,
   sheetOptions,
   setSheetOptions,
-  handleLoadColumns,
-  loadingColumns
+  fetchFilePreview
 }) {
   const isExcel = fileFormat === 'excel';
   const stageId = formData.stage_id;
@@ -86,6 +88,75 @@ export default function FileSourceFields({
       .catch(() => setSheetOptions([]));
   }, [apiUrl, isExcel, pendingFiles, stageId, setSheetOptions]);
 
+  // Columns are read from the file by themselves: after a folder, a sheet or another
+  // reading option is chosen, and when a saved node is opened.
+  const [fileColumns, setFileColumns] = useState([]);
+  const [loadingColumns, setLoadingColumns] = useState(false);
+  const [columnsError, setColumnsError] = useState('');
+  const columnsRequestRef = useRef(0);
+  const lastHeaderRef = useRef(null);
+  const lastRangeRef = useRef(formData.range);
+
+  // Always the current form values, also after waiting for the answer.
+  const latestRef = useRef(null);
+  latestRef.current = { columns: formData.columns, fetchFilePreview, handleChange };
+
+  // check: 'all' checks every column; 'new' does it only when the set of columns has changed;
+  // 'keep' leaves the saved choice.
+  const loadColumns = async (check) => {
+    const request = ++columnsRequestRef.current;
+    setLoadingColumns(true);
+    setColumnsError('');
+
+    try {
+      const result = await latestRef.current.fetchFilePreview();
+      if (request !== columnsRequestRef.current) return;
+
+      const header = [...new Set(result.columns)];
+      const unchanged = lastHeaderRef.current && sameColumns(lastHeaderRef.current, header);
+      const selected = parseFileColumns(latestRef.current.columns);
+      lastHeaderRef.current = header;
+      setFileColumns(header);
+
+      if (check === 'all' || !selected.length || (check === 'new' && !unchanged)) {
+        latestRef.current.handleChange('columns', serializeFileColumns(header));
+      }
+    } catch (e) {
+      if (request !== columnsRequestRef.current) return;
+      setFileColumns([]);
+      setColumnsError(e.message);
+    } finally {
+      if (request === columnsRequestRef.current) setLoadingColumns(false);
+    }
+  };
+
+  const loadColumnsRef = useRef(null);
+  loadColumnsRef.current = loadColumns;
+  const openedRef = useRef(false);
+  const columnsSource = pendingFiles.length ? pendingFiles : stageId;
+
+  useEffect(() => {
+    const check = openedRef.current ? 'new' : 'keep';
+    openedRef.current = true;
+
+    // The previous answer, if it is still on the way, is about other settings.
+    columnsRequestRef.current += 1;
+    setLoadingColumns(false);
+
+    if (!columnsSource) {
+      setFileColumns([]);
+      setColumnsError('');
+      return undefined;
+    }
+
+    const typing = lastRangeRef.current !== formData.range;
+    lastRangeRef.current = formData.range;
+    const timer = setTimeout(() => loadColumnsRef.current(check), typing ? RANGE_TYPING_DELAY_MS : 0);
+    return () => clearTimeout(timer);
+  }, [columnsSource, fileFormat, formData.sheet, formData.range, formData.delimiter, formData.encoding]);
+
+  useEffect(() => () => { columnsRequestRef.current += 1; }, []);
+
   const handlePick = (fileList) => {
     const list = Array.from(fileList || []).filter((f) => matchesFileType(f.name, fileFormat));
 
@@ -105,8 +176,18 @@ export default function FileSourceFields({
   const allSheets = [...new Set([...sheetOptions, ...(formData.sheet ? [formData.sheet] : [])])];
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '600px', alignItems: 'start' }}>
-      <div>
+    // Filled by columns, so the fields of both columns share the same three rows.
+    <div
+      style={{
+        display: 'grid',
+        gridAutoFlow: 'column',
+        gridTemplateRows: 'repeat(3, auto)',
+        gridTemplateColumns: '600px 600px',
+        columnGap: '40px',
+        alignItems: 'start'
+      }}
+    >
+        {connectionField}
         <div style={{ marginBottom: '20px' }}>
           <label style={{ display: 'block', marginBottom: '8px' }}>File type:</label>
           <select
@@ -200,7 +281,8 @@ export default function FileSourceFields({
             <label style={{ marginBottom: '8px' }}>Result columns:</label>
             <button
               type="button"
-              onClick={handleLoadColumns}
+              onClick={() => loadColumns('all')}
+              disabled={!columnsSource || loadingColumns}
               title="Load columns"
               className="load-columns-button"
               style={{
@@ -222,16 +304,14 @@ export default function FileSourceFields({
               <span className={loadingColumns ? 'spin-icon' : ''}>⟳</span>
             </button>
           </div>
-          <input
-            type="text"
-            value={formData.columns || ''}
-            onChange={(e) => handleChange('columns', e.target.value)}
-            placeholder="id, name, date"
-            style={inputStyle}
+          <FileColumnsSelect
+            columns={fileColumns}
+            value={formData.columns}
+            onChange={(value) => handleChange('columns', value)}
+            loading={loadingColumns}
+            error={columnsError}
           />
         </div>
-      </div>
-
     </div>
   );
 }
