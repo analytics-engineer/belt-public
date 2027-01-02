@@ -2,6 +2,7 @@ import re
 from uuid import uuid4
 import clickhouse_connect
 from clickhouse_connect.driver.binding import quote_identifier
+from clickhouse_connect.driver.httputil import all_managers, check_env_proxy, get_pool_manager
 
 from meta_db import load_connection_config, get_journal_conn, JOURNAL_TABLE, raise_if_stop_requested
 from myetl.pg.core import add_journal_dual
@@ -43,14 +44,35 @@ def open_target(parsed_flow):
     target_data = parsed_flow["target_data"]
     conn_config = load_connection_config(target_data["connection_id"])
 
-    return clickhouse_connect.get_client(
-        host=conn_config.get("host", "localhost"),
-        port=int(conn_config.get("port") or 8123),
-        username=conn_config.get("username") or conn_config.get("user") or "default",
-        password=conn_config.get("password") or "",
-        database=conn_config.get("database") or conn_config.get("dbname") or "default",
-        secure=parse_bool(conn_config.get("secure", "false")),
-    )
+    host = conn_config.get("host", "localhost")
+    port = int(conn_config.get("port") or 8123)
+    secure = parse_bool(conn_config.get("secure", "false"))
+
+    # В процессах Celery клиент сам создаёт пул соединений, но не закрывает его в close().
+    # Поэтому пул создаём здесь и закрываем вместе с клиентом.
+    scheme = "https" if secure else "http"
+    pool = get_pool_manager(**{f"{scheme}_proxy": check_env_proxy(scheme, host, port)})
+
+    def close_pool():
+        pool.clear()
+        all_managers.pop(pool, None)
+
+    try:
+        client = clickhouse_connect.get_client(
+            host=host,
+            port=port,
+            username=conn_config.get("username") or conn_config.get("user") or "default",
+            password=conn_config.get("password") or "",
+            database=conn_config.get("database") or conn_config.get("dbname") or "default",
+            secure=secure,
+            pool_mgr=pool,
+        )
+    except Exception:
+        close_pool()
+        raise
+
+    client.close = close_pool
+    return client
 
 
 def create_target_table(parsed_flow, target_resource):
